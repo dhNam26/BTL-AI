@@ -1,7 +1,7 @@
 
 import math
 
-EMPTY, X, O = 0, 1, 2
+EMPTY, X, O = 0, 1, -1
 WIN_SCORE = 1_000_000
 LINE_SCORE = {0: 0, 1: 1, 2: 10, 3: 100, 4: 1000, 5: WIN_SCORE}
 DIRS = [(0, 1), (1, 0), (1, 1), (1, -1)]
@@ -29,6 +29,8 @@ class Game:
 
     def check_win(self, r, c):
         p = self.board[r][c]
+        if p == EMPTY:
+            return False
         for dr, dc in DIRS:
             cnt = 1
             for s in (1, -1):
@@ -67,7 +69,7 @@ class Game:
         return total
 
     def ordered_moves(self, me):
-        opp = 3 - me
+        opp = -me
         moves = self.legal_moves()
         moves.sort(key=lambda m: self.potential(*m, me) + self.potential(*m, opp), reverse=True)
         return moves
@@ -75,7 +77,7 @@ class Game:
     
     def evaluate(self, me):
     
-        opp, n, k, b = 3 - me, self.n, self.k, self.board
+        opp, n, k, b = -me, self.n, self.k, self.board
         score = 0
         for r in range(n):
             for c in range(n):
@@ -103,10 +105,10 @@ def minimax(g, depth, maximizing, me, last, stats):
         return -(WIN_SCORE + depth) if maximizing else (WIN_SCORE + depth)
     if g.full():
         return 0
-    if depth == 0:
+    if depth <= 0:
         return g.evaluate(me)
 
-    player = me if maximizing else 3 - me
+    player = me if maximizing else -me
     best = -math.inf if maximizing else math.inf
     for r, c in g.legal_moves():
         g.place(r, c, player)
@@ -122,10 +124,10 @@ def alphabeta(g, depth, alpha, beta, maximizing, me, last, stats):
         return -(WIN_SCORE + depth) if maximizing else (WIN_SCORE + depth)
     if g.full():
         return 0
-    if depth == 0:
+    if depth <= 0:
         return g.evaluate(me)
 
-    player = me if maximizing else 3 - me
+    player = me if maximizing else -me
     if maximizing:
         best = -math.inf
         for r, c in g.ordered_moves(me):
@@ -148,10 +150,23 @@ def alphabeta(g, depth, alpha, beta, maximizing, me, last, stats):
 
 
 def best_move(g, me, depth=3, use_ab=True):
+    if depth < 1:
+        raise ValueError("depth must be bigger than 0 (from 1)")
+    if me not in (X, O):
+        raise ValueError("'me' must be X or O")
     stats = {"nodes": 0}
-    opp = 3 - me
+
+
+    if g.full():
+        return None, stats
+    if g.history and g.check_win(*g.history[-1]):
+        return None, stats
+    
+    opp = -me
     moves = g.ordered_moves(me)
 
+    if not moves:
+        return None, stats
 
     for p in (me, opp):
         for r, c in moves:
@@ -205,7 +220,7 @@ def best_move(g, me, depth=3, use_ab=True):
 #         if g.full():
 #             print("Hòa!")
 #             return
-#         turn = 3 - turn
+#         turn = -turn
 
 
 # def benchmark():
