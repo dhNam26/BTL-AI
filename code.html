@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tic-Tac-Toe AI: Alpha-beta và MCTS</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0f172a;--fg:#e8eef7;--mut:#94a3b8;--bd:rgba(255,255,255,.1);--x:#4cc9ff;--o:#c084fc;--em:#34d399;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:var(--bg);color:var(--fg);font:15px/1.55 "Plus Jakarta Sans",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+body::before{content:"";position:fixed;inset:0;z-index:-1;background:radial-gradient(700px circle at 12% -8%,rgba(56,189,248,.2),transparent 60%),radial-gradient(760px circle at 100% 108%,rgba(168,85,247,.18),transparent 60%),radial-gradient(500px circle at 80% 10%,rgba(52,211,153,.07),transparent 60%)}
+[hidden]{display:none!important}
+main{max-width:1040px;margin:0 auto;padding:28px 16px 48px}
+header{margin-bottom:22px}
+h1{font-size:clamp(28px,5vw,40px);line-height:1.1;font-weight:700;letter-spacing:-.025em;margin:0 0 6px}
+header p{margin:0;color:var(--mut);max-width:60ch}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:20px;align-items:start}
+aside{display:grid;gap:16px}
+.glass{background:rgba(30,41,59,.55);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border:1px solid var(--bd);border-radius:22px;box-shadow:0 24px 50px -24px rgba(0,0,0,.7),inset 0 1px 0 rgba(255,255,255,.06)}
+.board-card{padding:18px}
+.side{padding:18px;display:grid;gap:16px}
+.hud{display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap}
+.pl{display:flex;align-items:center;gap:8px;padding:7px 12px;border-radius:14px;border:1px solid var(--bd);background:rgba(255,255,255,.03);color:var(--mut);font-size:13px;font-weight:600;transition:all .25s}
+.pl b{font-size:17px;line-height:1}
+.pl.x b{color:var(--x)}.pl.o b{color:var(--o)}
+.pl.x.on{color:var(--fg);border-color:rgba(76,201,255,.55);box-shadow:0 0 20px -4px rgba(76,201,255,.55)}
+.pl.o.on{color:var(--fg);border-color:rgba(192,132,252,.55);box-shadow:0 0 20px -4px rgba(192,132,252,.55)}
+#status{flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:9px;padding:9px 14px;border-radius:999px;border:1px solid var(--bd);background:rgba(255,255,255,.04);font-weight:600}
+#status i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--c,#94a3b8);box-shadow:0 0 10px var(--c,#94a3b8)}
+#status[data-tone=x]{--c:var(--x)}#status[data-tone=o]{--c:var(--o)}#status[data-tone=win]{--c:var(--em)}#status[data-tone=lose]{--c:#fb7185}
+#status[data-tone=think] i{--c:#fbbf24;animation:pu 1s ease-in-out infinite}
+@keyframes pu{50%{opacity:.3}}
+.bw{container-type:inline-size;padding:2px}
+#board{--cs:min(var(--max,44px),calc((100cqw - (var(--n) - 1) * 3px) / var(--n)));display:grid;grid-template-columns:repeat(var(--n),var(--cs));gap:3px;width:max-content;margin:0 auto}
+.c{width:var(--cs);height:var(--cs);border-radius:calc(var(--cs) * .2);background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.07);padding:0;display:grid;place-items:center;cursor:pointer;transition:background .15s,border-color .15s,box-shadow .2s}
+.c:disabled{cursor:default}
+.c:not(:disabled):hover{background:rgba(255,255,255,.11);border-color:rgba(148,163,184,.5)}
+.c svg{width:62%;height:62%;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round}
+.c.x{color:var(--x)}.c.o{color:var(--o)}
+.c.x svg{filter:drop-shadow(0 0 5px rgba(76,201,255,.65))}.c.o svg{filter:drop-shadow(0 0 5px rgba(192,132,252,.65))}
+.c.last{box-shadow:inset 0 0 0 1.5px rgba(255,255,255,.3)}
+.c.win{background:rgba(52,211,153,.16);border-color:rgba(52,211,153,.65);box-shadow:0 0 16px rgba(52,211,153,.4)}
+.c.new svg *{stroke-dasharray:50;animation:dr .32s ease-out backwards}
+@keyframes dr{from{stroke-dashoffset:50}to{stroke-dashoffset:0}}
+#info{margin-top:16px;padding:11px 14px;border-radius:14px;border:1px solid var(--bd);background:rgba(255,255,255,.03);font-size:13px;color:var(--mut);display:grid;gap:2px}
+#info b{color:var(--fg);font-weight:600}
+.f{display:flex;flex-direction:column;gap:7px;min-width:0}
+.t{font-size:12.5px;font-weight:500;color:var(--mut)}
+.row{display:flex;gap:10px;flex-wrap:wrap}.row .f{flex:1 1 84px}
+.seg{display:flex;padding:3px;border-radius:13px;background:rgba(255,255,255,.05);border:1px solid var(--bd)}
+.seg input{position:absolute;opacity:0;pointer-events:none}
+.seg label{flex:1;text-align:center;padding:8px 6px;border-radius:10px;cursor:pointer;color:var(--mut);font-size:13px;font-weight:600;transition:all .2s;white-space:nowrap}
+.seg label:hover{color:var(--fg)}
+.seg input:checked+label{background:rgba(52,211,153,.15);color:#6ee7b7;box-shadow:inset 0 0 0 1px rgba(52,211,153,.4)}
+.seg input:focus-visible+label{outline:2px solid var(--x);outline-offset:1px}
+input[type=number]{width:100%;font:inherit;color:var(--fg);background:rgba(255,255,255,.05);border:1px solid var(--bd);border-radius:12px;padding:9px 12px;transition:all .2s}
+input[type=number]:focus{outline:none;border-color:rgba(52,211,153,.6);box-shadow:0 0 0 3px rgba(52,211,153,.15)}
+button{font:inherit}
+.go,.ghost{width:100%;padding:12px 16px;border-radius:14px;font-weight:700;cursor:pointer;transition:transform .15s,box-shadow .2s,filter .2s,border-color .2s}
+.go{border:0;color:#04251a;background:linear-gradient(135deg,#34d399,#10b981);box-shadow:0 10px 28px -8px rgba(16,185,129,.6)}
+.go:hover{transform:scale(1.02);box-shadow:0 14px 34px -8px rgba(16,185,129,.8);filter:brightness(1.08)}
+.go:active,.ghost:active{transform:scale(.98)}
+.ghost{color:var(--fg);background:rgba(255,255,255,.05);border:1px solid var(--bd)}
+.ghost:hover:not(:disabled){border-color:rgba(52,211,153,.6);transform:scale(1.02)}
+.ghost:disabled{opacity:.5;cursor:wait}
+.go:focus-visible,.ghost:focus-visible,.c:focus-visible,summary:focus-visible{outline:2px solid var(--x);outline-offset:2px}
+summary{cursor:pointer;font-weight:600}
+details .f,details pre,details p{margin-top:14px}
+#vout{margin-bottom:0;padding:12px;border-radius:12px;background:rgba(2,6,23,.5);border:1px solid var(--bd);font:12.5px/1.7 ui-monospace,Menlo,monospace;color:#cbd5e1;white-space:pre-wrap;overflow-x:auto}
+.note{font-size:12.5px;color:var(--mut);margin-bottom:0}
+@media(max-width:860px){.layout{grid-template-columns:1fr}}
+@media(max-width:480px){.board-card,.side{padding:12px}#status{order:3;flex-basis:100%}.pl{flex:1}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Tic-Tac-Toe AI</h1>
+  <p>Đấu với máy dùng Alpha-beta, MCTS + UCT hoặc kết hợp cả hai. Chọn bàn cờ, thuật toán và thử thắng nó.</p>
+</header>
+<div class="layout">
+  <section class="glass board-card">
+    <div class="hud">
+      <div class="pl x" id="pX"><b>X</b><span></span></div>
+      <div id="status" data-tone="x" role="status" aria-live="polite"><i></i><span id="st"></span></div>
+      <div class="pl o" id="pO"><b>O</b><span></span></div>
+    </div>
+    <div class="bw"><div id="board"></div></div>
+    <div id="info"></div>
+  </section>
+  <aside>
+    <section class="glass side">
+      <div class="f"><span class="t">Bàn cờ</span><div class="seg">
+        <input type="radio" name="size" id="s1" value="3,3"><label for="s1">3×3</label>
+        <input type="radio" name="size" id="s2" value="10,5" checked><label for="s2">10×10</label>
+        <input type="radio" name="size" id="s3" value="15,5"><label for="s3">15×15</label></div></div>
+      <div class="f"><span class="t">Thuật toán</span><div class="seg">
+        <input type="radio" name="algo" id="a1" value="ab" checked><label for="a1">Alpha-beta</label>
+        <input type="radio" name="algo" id="a2" value="mcts"><label for="a2">MCTS</label>
+        <input type="radio" name="algo" id="a3" value="hybrid"><label for="a3" title="Alpha-beta lọc nước đi, MCTS + UCT chọn nước tốt nhất">Kết hợp</label></div></div>
+      <div class="f"><span class="t">Lượt đi</span><div class="seg">
+        <input type="radio" name="first" id="f1" value="1" checked><label for="f1">Bạn đi trước</label>
+        <input type="radio" name="first" id="f2" value="0"><label for="f2">Máy đi trước</label></div></div>
+      <div class="row">
+        <label class="f" id="lD"><span class="t">Độ sâu</span><input id="depth" type="number" min="1" max="4" value="2"></label>
+        <label class="f" id="lI" hidden><span class="t">Số vòng lặp</span><input id="iters" type="number" min="50" max="50000" step="50" value="2000"></label>
+        <label class="f" id="lC" hidden><span class="t">Hằng số c</span><input id="cc" type="number" min="0" max="5" step="0.1" value="1.41"></label>
+        <label class="f" id="lM" hidden><span class="t">Dung sai điểm</span><input id="mg" type="number" min="0" max="100000" step="10" value="0"></label>
+      </div>
+      <button class="go" id="new">Ván mới</button>
+    </section>
+    <details class="glass side">
+      <summary>Kiểm chứng MCTS không thua (3×3)</summary>
+      <label class="f"><span class="t">Vòng lặp mỗi nước</span><input id="vIt" type="number" min="50" max="20000" step="50" value="1000"></label>
+      <button class="ghost" id="vgo">Chạy kiểm chứng</button>
+      <pre id="vout">Cho MCTS đấu 100 ván với Random, 20 ván với Alpha-beta và 20 ván với chính nó, đổi bên đi trước đều nhau.</pre>
+      <p class="note">Đây là kiểm chứng thực nghiệm. Đối thủ hoàn hảo (Alpha-beta) thì kết quả đúng kỳ vọng là hoà. Giảm xuống 100 vòng lặp để thấy MCTS bắt đầu thua.</p>
+    </details>
+  </aside>
+</div>
+</main>
+
+<script>
+const X=1,O=-1,DIRS=[[0,1],[1,0],[1,1],[1,-1]],WIN=1e6,WC={};
+const $=id=>document.getElementById(id);
+
+/* ---------- Luật chơi ---------- */
+function windows(n,k){const key=n+","+k;if(WC[key])return WC[key];const w=[];
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++)for(const[dr,dc]of DIRS){const er=r+(k-1)*dr,ec=c+(k-1)*dc;
+    if(er>=0&&er<n&&ec>=0&&ec<n){const a=[];for(let i=0;i<k;i++)a.push((r+i*dr)*n+c+i*dc);w.push(a)}}
+  return WC[key]=w}
+class Game{
+  constructor(n,k){this.n=n;this.k=k;this.b=new Int8Array(n*n);this.turn=X;this.winner=null;this.mm=0;this.rad=n*n>25?2:null;this.W=windows(n,k)}
+  copy(){const g=Object.create(Game.prototype);Object.assign(g,this);g.b=this.b.slice();return g}
+  empty(){const r=[];for(let i=0;i<this.b.length;i++)if(!this.b[i])r.push(i);return r}
+  cand(){const{n,b,rad}=this;if(rad===null)return this.empty();if(!this.mm)return[(n>>1)*n+(n>>1)];
+    const s=new Set();for(let i=0;i<b.length;i++)if(b[i]){const r=i/n|0,c=i%n;
+      for(let y=Math.max(0,r-rad);y<=Math.min(n-1,r+rad);y++)for(let x=Math.max(0,c-rad);x<=Math.min(n-1,c+rad);x++)if(!b[y*n+x])s.add(y*n+x)}
+    return[...s]}
+  play(m){this.b[m]=this.turn;this.mm++;if(this.isWin(m))this.winner=this.turn;else if(this.mm===this.n*this.n)this.winner=0;this.turn=-this.turn}
+  undo(m){this.turn=-this.turn;this.b[m]=0;this.mm--;this.winner=null}
+  isWin(m){const{n,k,b}=this,r=m/n|0,c=m%n,p=b[m];
+    for(const d of DIRS){let t=1;for(const s of[1,-1]){let y=r+s*d[0],x=c+s*d[1];
+      while(y>=0&&y<n&&x>=0&&x<n&&b[y*n+x]===p){t++;y+=s*d[0];x+=s*d[1]}}if(t>=k)return d}return null}
+  line(m){const d=this.isWin(m);if(!d)return[];const{n,b}=this,r=m/n|0,c=m%n,p=b[m],o=[m];
+    for(const s of[1,-1]){let y=r+s*d[0],x=c+s*d[1];while(y>=0&&y<n&&x>=0&&x<n&&b[y*n+x]===p){o.push(y*n+x);y+=s*d[0];x+=s*d[1]}}return o}
+}
+
+/* ---------- Minimax + Alpha-beta ---------- */
+function evalB(g,me){let s=0;const b=g.b;for(const w of g.W){let a=0,t=0;for(const i of w){const v=b[i];if(v===me)a++;else if(v)t++}
+  if(a&&!t)s+=10**a;else if(t&&!a)s-=10**t}return s}
+class AB{
+  constructor(depth){this.depth=depth;this.nodes=0}
+  order(g){const n=g.n,mid=(n-1)/2,key=m=>Math.abs((m/n|0)-mid)+Math.abs(m%n-mid);return g.cand().sort((p,q)=>key(p)-key(q))}
+  scores(g){const me=g.turn,d=this.depth??g.n*g.n,r=[];this.nodes=0;
+    for(const m of this.order(g)){g.play(m);r.push([m,this.search(g,d-1,-Infinity,Infinity,false,me)]);g.undo(m)}return r}
+  choose(g){const me=g.turn,d=this.depth??g.n*g.n;let best=null,bs=-Infinity,alpha=-Infinity;
+    for(const m of this.order(g)){g.play(m);const s=this.search(g,d-1,alpha,Infinity,false,me);g.undo(m);
+      if(s>bs){bs=s;best=m}alpha=Math.max(alpha,bs)}return best}
+  search(g,d,a,b,max,me){this.nodes++;
+    if(g.winner!==null)return g.winner===me?WIN+d:g.winner===-me?-WIN-d:0;
+    if(d===0)return evalB(g,me);
+    let v=max?-Infinity:Infinity;
+    for(const m of this.order(g)){g.play(m);const s=this.search(g,d-1,a,b,!max,me);g.undo(m);
+      if(max){v=Math.max(v,s);a=Math.max(a,v)}else{v=Math.min(v,s);b=Math.min(b,v)}
+      if(a>=b)break}   // cắt tỉa
+    return v}
+}
+
+/* ---------- MCTS + UCT ---------- */
+class Node{
+  constructor(g,parent,move){this.p=parent;this.m=move;this.pl=-g.turn;this.ch=[];this.un=g.winner!==null?[]:g.cand();this.w=0;this.v=0}
+  uct(c){return this.w/this.v+c*Math.sqrt(Math.log(this.p.v)/this.v)}   // W/N + c·sqrt(ln N_parent / N)
+}
+function mcts(g0,iters,c,rootMoves){const root=new Node(g0);if(rootMoves)root.un=rootMoves.slice();
+  for(let t=0;t<iters;t++){const g=g0.copy();let nd=root;
+    while(!nd.un.length&&nd.ch.length){let best=null,bs=-1;for(const ch of nd.ch){const s=ch.uct(c);if(s>bs){bs=s;best=ch}}nd=best;g.play(nd.m)}   // 1. selection
+    if(nd.un.length){const m=nd.un.splice(Math.random()*nd.un.length|0,1)[0];g.play(m);const ch=new Node(g,nd,m);nd.ch.push(ch);nd=ch}   // 2. expansion
+    if(g.winner===null){const e=g.empty();for(let i=e.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[e[i],e[j]]=[e[j],e[i]]}
+      for(const m of e){g.play(m);if(g.winner!==null)break}}   // 3. simulation
+    const r=g.winner;for(let x=nd;x;x=x.p){x.v++;if(r===0)x.w+=.5;else if(r===x.pl)x.w++}   // 4. backpropagation
+  }
+  return root.ch.reduce((a,b)=>b.v>a.v?b:a).m}
+
+/* ---------- Kết hợp: Alpha-beta lọc nước đi -> MCTS + UCT chọn ---------- */
+function hybrid(g,d,it,c,mg){const p=new AB(d),sc=p.scores(g).sort((a,b)=>b[1]-a[1]),ab=`Alpha-beta (độ sâu ${d}, ${p.nodes.toLocaleString("vi-VN")} nút)`;
+  if(sc[0][1]>=WIN/2)return{m:sc[0][0],note:`Kết hợp: ${ab} thấy nước thắng`};          // có nước thắng ngay
+  let ok=sc.filter(x=>x[1]>-WIN/2);if(!ok.length)ok=sc;                                 // bỏ các nước thua chắc
+  const keep=ok.filter((x,i)=>g.n===3||(i<8&&x[1]>=ok[0][1]-mg)).map(x=>x[0]);   // giữ nước không kém nước tốt nhất quá "dung sai"
+  if(keep.length===1)return{m:keep[0],note:`Kết hợp: ${ab} chỉ còn 1 nước không thua`};
+  return{m:mcts(g,it,c,keep),note:`Kết hợp: ${ab} giữ ${keep.length}/${sc.length} nước, rồi MCTS + UCT ${it.toLocaleString("vi-VN")} vòng lặp`}}
+
+/* ---------- Giao diện ---------- */
+const val=n=>document.querySelector(`input[name=${n}]:checked`).value;
+let g,human,busy=false,last=-1,fresh=-1,winCells=[];
+const SVG={[X]:'<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',[O]:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg>'};
+function cfg(){const[n,k]=val("size").split(",").map(Number);return{n,k}}
+function render(){const{n}=g,B=$("board");B.style.setProperty("--n",n);B.style.setProperty("--max",(n===3?112:n===10?56:40)+"px");B.innerHTML="";
+  for(let i=0;i<n*n;i++){const v=g.b[i],c=document.createElement("button");
+    c.className="c"+(v===X?" x":v===O?" o":"")+(i===last?" last":"")+(i===fresh?" new":"")+(winCells.includes(i)?" win":"");
+    c.innerHTML=v?SVG[v]:"";c.dataset.i=i;c.setAttribute("aria-label",`Hàng ${(i/n|0)+1}, cột ${i%n+1}`);
+    c.disabled=!!v||g.winner!==null||busy||g.turn!==human;B.appendChild(c)}
+  fresh=-1;const on=g.winner===null;$("pX").classList.toggle("on",on&&g.turn===X);$("pO").classList.toggle("on",on&&g.turn===O)}
+function status(t,tone){$("st").textContent=t;$("status").dataset.tone=tone}
+function finish(){if(g.winner===null)return false;winCells=g.winner?g.line(last):[];
+  g.winner===0?status("Hoà!","o"):g.winner===human?status("Bạn thắng!","win"):status("Máy thắng!","lose");render();return true}
+function newGame(){const{n,k}=cfg();g=new Game(n,k);human=val("first")==="1"?X:O;last=fresh=-1;winCells=[];busy=false;
+  $("info").innerHTML="<b>Sẵn sàng</b><span>Nước đi của máy và số liệu thuật toán sẽ hiện ở đây.</span>";
+  $("pX").lastElementChild.textContent=human===X?"Bạn":"Máy";$("pO").lastElementChild.textContent=human===O?"Bạn":"Máy";
+  render();if(g.turn!==human)aiMove();else status("Đến lượt bạn","x")}
+function aiMove(){busy=true;status("Máy đang nghĩ…","think");
+  setTimeout(()=>{const t=performance.now(),algo=val("algo");let m,st;
+    if(algo==="ab"){const d=cfg().n===3?null:+$("depth").value,p=new AB(d);m=p.choose(g);st=`Alpha-beta${d===null?", toàn bộ cây":", độ sâu "+d}: ${p.nodes.toLocaleString("vi-VN")} nút`}
+    else if(algo==="mcts"){const it=+$("iters").value;m=mcts(g,it,+$("cc").value);st=`MCTS + UCT: ${it.toLocaleString("vi-VN")} vòng lặp`}
+    else{const r=hybrid(g,+$("depth").value,+$("iters").value,+$("cc").value,+$("mg").value);m=r.m;st=r.note}
+    g.play(m);last=fresh=m;busy=false;
+    $("info").innerHTML=`<b>Máy đi: hàng ${(m/g.n|0)+1}, cột ${m%g.n+1}</b><span>${st} · ${Math.round(performance.now()-t)} ms</span>`;
+    if(!finish()){render();status("Đến lượt bạn",g.turn===X?"x":"o")}},40)}
+$("board").addEventListener("click",e=>{const c=e.target.closest(".c");if(!c||busy||g.winner!==null||g.turn!==human)return;
+  const m=+c.dataset.i;if(g.b[m])return;g.play(m);last=fresh=m;if(!finish()){render();aiMove()}});
+document.querySelectorAll("input[name=algo]").forEach(r=>r.onchange=()=>{const v=val("algo");$("lD").hidden=v==="mcts";$("lI").hidden=v==="ab";$("lC").hidden=v==="ab";$("lM").hidden=v!=="hybrid";newGame()});
+document.querySelectorAll("input[name=size],input[name=first]").forEach(r=>r.onchange=newGame);
+$("new").onclick=newGame;
+
+/* ---------- Kiểm chứng MCTS trên 3×3 ---------- */
+const tick=()=>new Promise(r=>setTimeout(r));
+$("vgo").onclick=async()=>{const it=+$("vIt").value,c=+$("cc").value||Math.SQRT2,out=$("vout"),btn=$("vgo");btn.disabled=true;out.textContent="";
+  const tests=[["MCTS vs Random",100,g=>{const e=g.empty();return e[Math.random()*e.length|0]}],
+    ["MCTS vs Alpha-beta",20,g=>new AB(null).choose(g)],["MCTS vs MCTS",20,g=>mcts(g,it,c)]];
+  let loss=0;
+  for(const[name,N,opp]of tests){let w=0,d=0,l=0;
+    for(let i=0;i<N;i++){const me=i%2?O:X,G=new Game(3,3);
+      while(G.winner===null)G.play(G.turn===me?mcts(G,it,c):opp(G));
+      G.winner===0?d++:G.winner===me?w++:l++;
+      if(i%4===3||i===N-1){out.textContent=out.textContent.replace(new RegExp("^"+name+".*\\n?","m"),"")+`${name.padEnd(20)} thắng=${w} hoà=${d} THUA=${l}  (${i+1}/${N})\n`;await tick()}}
+    loss+=l}
+  out.textContent+=loss===0?"\nKết luận: MCTS không thua ván nào.":`\nMCTS thua ${loss} ván. Hãy tăng số vòng lặp.`;btn.disabled=false};
+
+newGame();
+</script>
+</body>
+</html>
