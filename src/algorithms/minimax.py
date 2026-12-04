@@ -4,30 +4,34 @@ from __future__ import annotations
 
 import math
 import time
-from dataclasses import dataclass, field
+# from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from ..games.base import GameState
 
 
-@dataclass
+# @dataclass
 class SearchResult:
-    """Structured output of a Minimax or Alpha-Beta search."""
+    def __init__(self, best_move, best_value, nodes_visited, cutoffs, tt_hits, elapsed_ms, root_values=None):
+        self.best_move = best_move
+        self.best_value = best_value
+        self.nodes_visited = nodes_visited
+        self.cutoffs = cutoffs
+        self.tt_hits = tt_hits
+        self.elapsed_ms = elapsed_ms
+        self.root_values = root_values if root_values is not None else []
+    # """Structured output of a Minimax or Alpha-Beta search."""
 
-    best_move: Any
-    best_value: float
-    nodes_visited: int
-    cutoffs: int
-    tt_hits: int
-    elapsed_ms: float
-    root_values: list[tuple[Any, float]] = field(default_factory=list)
+    # best_move: Any
+    # best_value: float
+    # nodes_visited: int
+    # cutoffs: int
+    # tt_hits: int
+    # elapsed_ms: float
+    # root_values: list[tuple[Any, float]] = field(default_factory=list)
 
 
-def minimax_search(
-    state: GameState,
-    depth: int,
-    use_move_ordering: bool = False,
-) -> SearchResult:
+def minimax_search(state: GameState, depth: int, using_move_ordering: bool=False) -> SearchResult:
     """Plain depth-limited Minimax (no pruning) for baseline comparison."""
     start = time.perf_counter()
     perspective = state.current_player

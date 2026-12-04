@@ -20,33 +20,47 @@ from __future__ import annotations
 import math
 import random
 import time
-from dataclasses import dataclass, field
+# from dataclasses import dataclass, field
 from typing import Any, Optional
 
 from ..games.base import GameState
 
 
-@dataclass
+# @dataclass
 class RootChildStats:
-    """Per-move statistics at the MCTS root for reporting and analysis."""
+    def __init__(self, move, wins, visits, win_rate, uct_score, prior):
+        self.move = move
+        self.wins = wins
+        self.visits = visits
+        self.win_rate = win_rate
+        self.uct_score = uct_score
+        self.prior = prior
+    # """Per-move statistics at the MCTS root for reporting and analysis."""
 
-    move: Any
-    wins: float
-    visits: int
-    win_rate: float
-    uct_score: float
-    prior: float
+    # move: Any
+    # wins: float
+    # visits: int
+    # win_rate: float
+    # uct_score: float
+    # prior: float
 
 
-@dataclass
+# @dataclass
 class MCTSResult:
-    """Structured output of an MCTS search."""
+    def __init__(self, best_move, root_visits, tree_nodes, elapsed_ms, root_stats=None):
+        self.best_move = best_move
+        self.root_visits = root_visits
+        self.tree_nodes = tree_nodes
+        self.elapsed_ms = elapsed_ms
+        self.root_stats = root_stats if root_stats is not None else []
+        
+    # """Structured output of an MCTS search."""
 
-    best_move: Any
-    root_visits: int
-    tree_nodes: int
-    elapsed_ms: float
-    root_stats: list[RootChildStats] = field(default_factory=list)
+    # best_move: Any
+    # root_visits: int
+    # tree_nodes: int
+    # elapsed_ms: float
+    # root_stats: list[RootChildStats] = field(default_factory=list)
 
 
 class MCTSNode:
