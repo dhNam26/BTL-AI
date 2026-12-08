@@ -1,4 +1,4 @@
 report/*
 report-vi-gpt/*
-__pycached__/
+__pycache__/
 train/
