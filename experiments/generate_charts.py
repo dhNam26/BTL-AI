@@ -17,10 +17,14 @@ from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS_JSON = ROOT / "experiments" / "results" / "all_results.json"
-FIG_DIR = ROOT / "report" / "figures"
-FIG_DIR.mkdir(parents=True, exist_ok=True)
 EXP_FIG_DIR = ROOT / "experiments" / "results" / "figures"
 EXP_FIG_DIR.mkdir(parents=True, exist_ok=True)
+REPORT_DIR = ROOT / "report"
+OUT_DIRS = [EXP_FIG_DIR]
+if REPORT_DIR.exists():
+    _report_fig_dir = REPORT_DIR / "figures"
+    _report_fig_dir.mkdir(parents=True, exist_ok=True)
+    OUT_DIRS.append(_report_fig_dir)
 
 PALETTE = {
     "blue": "#1f4e79",
@@ -42,7 +46,7 @@ def _esc(text: str) -> str:
 
 
 def _save_svg_and_exports(svg: str, stem: str) -> None:
-    for out_dir in (FIG_DIR, EXP_FIG_DIR):
+    for out_dir in OUT_DIRS:
         (out_dir / f"{stem}.svg").write_text(svg, encoding="utf-8")
 
     try:
@@ -52,10 +56,10 @@ def _save_svg_and_exports(svg: str, stem: str) -> None:
         doc = pymupdf.open(stream=svg_bytes, filetype="svg")
         pdf_bytes = doc.convert_to_pdf()
         pdf_doc = pymupdf.open("pdf", pdf_bytes)
-        for out_dir in (FIG_DIR, EXP_FIG_DIR):
+        for out_dir in OUT_DIRS:
             pdf_doc.save(str(out_dir / f"{stem}.pdf"))
         pix = pdf_doc[0].get_pixmap(dpi=220)
-        for out_dir in (FIG_DIR, EXP_FIG_DIR):
+        for out_dir in OUT_DIRS:
             pix.save(str(out_dir / f"{stem}.png"))
         pdf_doc.close()
         doc.close()
@@ -73,6 +77,7 @@ def _svg_header(w: int, h: int) -> list[str]:
         "  .tick { font-size: 10px; fill: #334155; }",
         "  .legend { font-size: 10px; }",
         "  .val { font-size: 9.5px; font-weight: bold; }",
+        "  .bar-val { font-size: 8px; font-weight: bold; }",
         "</style>",
         f'<rect width="{w}" height="{h}" fill="#ffffff"/>',
     ]
@@ -84,7 +89,7 @@ def _svg_header(w: int, h: int) -> list[str]:
 
 def plot_fig1_c_vs_iterations(data: dict[str, Any]) -> None:
     rows = data["exp3_c_vs_iterations"]
-    w, h = 640, 380
+    w, h = 660, 380
     ml, mr, mt, mb = 64, 28, 40, 54
     pw, ph = w - ml - mr, h - mt - mb
 
@@ -100,7 +105,7 @@ def plot_fig1_c_vs_iterations(data: dict[str, Any]) -> None:
     svg = _svg_header(w, h)
     svg.append(
         f'<text x="{w/2:.1f}" y="22" text-anchor="middle" class="title">'
-        "Effect of Exploration Constant c and MCTS Iterations on Win Rate (Gomoku 5-in-a-Row)</text>"
+        "Effect of Exploration Constant c and MCTS Iterations on Win Rate (Tic-Tac-Toe 9x9, 5-in-a-Row)</text>"
     )
 
     for yv in range(0, 101, 20):
@@ -168,7 +173,7 @@ def plot_fig2_rollout_comparison(data: dict[str, Any]) -> None:
     svg = _svg_header(w, h)
     svg.append(
         f'<text x="{w/2:.1f}" y="22" text-anchor="middle" class="title">'
-        "Gomoku 9x9 (5-in-a-Row): Random vs. Heuristic vs. Value-Cutoff Rollouts</text>"
+        "Tic-Tac-Toe 9x9 (5-in-a-Row): Random vs. Heuristic vs. Value-Cutoff Rollouts</text>"
     )
 
     policies = [
@@ -251,14 +256,14 @@ def plot_fig2_rollout_comparison(data: dict[str, Any]) -> None:
 
 def plot_fig3_uct_variants(data: dict[str, Any]) -> None:
     rows = data["exp6_uct_variants"]
-    w, h = 680, 330
+    w, h = 700, 330
     ml, mr, mt, mb = 235, 55, 42, 46
     pw, ph = w - ml - mr, h - mt - mb
 
     svg = _svg_header(w, h)
     svg.append(
         f'<text x="{w/2:.1f}" y="22" text-anchor="middle" class="title">'
-        "UCT Selection Formula Ablation &amp; Improvements (Gomoku 5-in-a-Row, 500 Iterations)</text>"
+        "UCT Selection Formula Ablation &amp; Improvements (Tic-Tac-Toe 9x9, 5-in-a-Row, 500 Iterations)</text>"
     )
 
     for xv in range(0, 101, 20):
@@ -302,11 +307,10 @@ def plot_fig3_uct_variants(data: dict[str, Any]) -> None:
 
 def plot_fig4_alphabeta_pruning(data: dict[str, Any]) -> None:
     rows = [r for r in data["exp1_minimax_vs_alphabeta"] if r["minimax_nodes"] is not None]
-    selected = [rows[0], rows[2], rows[3], rows[4], rows[5]]
+    selected = rows[:4]
     short_names = [
-        "TTT 3x3\n(d=9)",
-        "Gomoku 9x9\n(d=2)",
-        "Gomoku 9x9\n(d=3)",
+        "Tic-Tac-Toe 9x9\n(d=2)",
+        "Tic-Tac-Toe 9x9\n(d=3)",
         "Xiangqi Std\n(d=2)",
         "Xiangqi Skirm.\n(d=2)",
     ]
@@ -315,7 +319,7 @@ def plot_fig4_alphabeta_pruning(data: dict[str, Any]) -> None:
     ml, mr, mt, mb = 66, 24, 72, 60
     pw, ph = w - ml - mr, h - mt - mb
 
-    max_log, min_log = 6.0, 1.0
+    max_log, min_log = 4.0, 1.0
     ty = lambda v: mt + ph - (max(min_log, math.log10(max(v, 10))) - min_log) / (max_log - min_log) * ph
 
     svg = _svg_header(w, h)
@@ -339,7 +343,7 @@ def plot_fig4_alphabeta_pruning(data: dict[str, Any]) -> None:
         svg.append(f'<rect x="{xx}" y="{ly+6.5}" width="11" height="11" fill="{col}"/>')
         svg.append(f'<text x="{xx+16}" y="{ly+15.5}" class="legend">{_esc(label)}</text>')
 
-    for exp in range(1, 7):
+    for exp in range(1, 5):
         yy = ty(10**exp)
         svg.append(f'<line x1="{ml}" y1="{yy:.1f}" x2="{ml+pw}" y2="{yy:.1f}" stroke="{PALETTE["light_grid"]}"/>')
         svg.append(f'<text x="{ml-8}" y="{yy+3.5:.1f}" text-anchor="end" class="tick">10{SUPERSCRIPT[str(exp)]}</text>')
@@ -348,21 +352,23 @@ def plot_fig4_alphabeta_pruning(data: dict[str, Any]) -> None:
     svg.append(f'<text x="18" y="{mt+ph/2:.1f}" text-anchor="middle" class="axis-label" transform="rotate(-90 18 {mt+ph/2:.1f})">Nodes Visited (log scale)</text>')
 
     group_w = pw / len(selected)
-    bar_w = group_w * 0.17
+    bar_w = group_w * 0.19
 
     for g_idx, (row, name) in enumerate(zip(selected, short_names)):
         gx = ml + (g_idx + 0.5) * group_w
         parts = name.split("\n")
         svg.append(f'<text x="{gx:.1f}" y="{mt+ph+16}" text-anchor="middle" class="tick">{_esc(parts[0])}</text>')
-        svg.append(f'<text x="{gx:.1f}" y="{mt+ph+30}" text-anchor="middle" class="tick">{_esc(parts[1])}</text>')
+        svg.append(f'<text x="{gx:.1f}" y="{mt+ph+32}" text-anchor="middle" class="tick">{_esc(parts[1])}</text>')
 
         start_x = gx - 2 * bar_w
         for s_idx, (key, _, col) in enumerate(series):
             val = row[key]
-            bx = start_x + s_idx * bar_w
+            bx = start_x + s_idx * bar_w + 2
+            bw_draw = bar_w - 4
             by = ty(val)
             bh = (mt + ph) - by
-            svg.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bar_w-2:.1f}" height="{bh:.1f}" fill="{col}" rx="1"/>')
+            svg.append(f'<rect x="{bx:.1f}" y="{by:.1f}" width="{bw_draw:.1f}" height="{bh:.1f}" fill="{col}" rx="1"/>')
+            svg.append(f'<text x="{bx + bw_draw/2:.1f}" y="{by - 4:.1f}" text-anchor="middle" class="bar-val">{val}</text>')
 
     svg.append("</svg>")
     _save_svg_and_exports("\n".join(svg), "fig4_alphabeta_pruning")
@@ -473,7 +479,8 @@ def main() -> None:
     plot_fig3_uct_variants(data)
     plot_fig4_alphabeta_pruning(data)
     plot_fig5_bonus_results(data)
-    print(f"Generated all 5 polished publication figures in {FIG_DIR} and {EXP_FIG_DIR}!")
+    out_str = ", ".join(str(d) for d in OUT_DIRS)
+    print(f"Generated all 5 polished publication figures in {out_str}!")
 
 
 if __name__ == "__main__":

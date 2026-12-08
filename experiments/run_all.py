@@ -1,6 +1,6 @@
 """Master Experiment Runner for AI Midterm Project.
 
-Executes all 8 mandatory + bonus experiments in parallel across CPU cores,
+Executes all mandatory + bonus experiments in parallel across CPU cores,
 saving 100% verified, seed-reproducible results to `experiments/results/all_results.json`.
 
 Usage:
@@ -10,7 +10,6 @@ Usage:
 from __future__ import annotations
 
 import json
-import math
 import os
 import platform
 import random
@@ -33,7 +32,6 @@ from src.bonus.delivery_scheduling import (
     solve_mcts,
     solve_nearest_neighbor,
 )
-from src.games.gomoku import GomokuState
 from src.games.tictactoe import TicTacToeState
 from src.games.xiangqi import XiangqiState
 
@@ -46,16 +44,16 @@ RESULTS_DIR.mkdir(parents=True, exist_ok=True)
 # ---------------------------------------------------------------------------
 
 def _semi_tactical_move(state: Any, rng: random.Random, tactical_prob: float = 0.55) -> Any:
-    """Realistic noisy tactical opponent for Gomoku/Xiangqi benchmarks.
+    """Realistic noisy tactical opponent for Tic-Tac-Toe 9x9 / Xiangqi benchmarks.
 
-    Always takes immediate wins/blocks (if Gomoku), otherwise plays best ordered
+    Always takes immediate wins/blocks (if Tic-Tac-Toe), otherwise plays best ordered
     tactical move with probability `tactical_prob` and random legal move otherwise.
     This prevents ceiling saturation at 100% win rate and cleanly separates c & iterations.
     """
     moves = state.legal_moves()
     if len(moves) == 1:
         return moves[0]
-    if isinstance(state, GomokuState):
+    if isinstance(state, TicTacToeState):
         p = state.current_player
         for m in moves:
             if state.is_winning_move(m, p):
@@ -75,19 +73,15 @@ def _play_single_game(task: dict[str, Any]) -> dict[str, Any]:
     rng = random.Random(seed)
     agent_side = task["agent_side"]  # +1 or -1
 
-    if game_type == "ttt":
-        state: Any = TicTacToeState()
-    elif game_type == "gomoku7":
-        state = GomokuState(size=7, win_length=5, candidate_radius=2)
-    elif game_type == "gomoku9":
-        state = GomokuState(size=9, win_length=5, candidate_radius=2)
+    if game_type == "tictactoe":
+        state: Any = TicTacToeState(size=9, win_length=5, candidate_radius=2)
     elif game_type == "xiangqi":
         state = XiangqiState.skirmish(max_plies=80)
     else:
         raise ValueError(game_type)
 
-    # Optional randomized opening (1st 2 plies) for Gomoku to avoid identical deterministic games
-    if task.get("random_opening", False) and game_type.startswith("gomoku"):
+    # Optional randomized opening (1st 2 plies) for Tic-Tac-Toe 9x9 to avoid identical deterministic games
+    if task.get("random_opening", False) and game_type == "tictactoe":
         center = state.idx(state.size // 2, state.size // 2)
         state = state.apply_move(center)
         # Second ply randomly chosen among neighbors of center
@@ -139,9 +133,6 @@ def _play_single_game(task: dict[str, Any]) -> dict[str, Any]:
                 move = _semi_tactical_move(state, move_rng, opp_cfg.get("prob", 0.55))
             elif otype == "greedy":
                 move = state.ordered_moves()[0]
-            elif otype == "optimal_ttt":
-                res = alphabeta_search(state, depth=9, use_move_ordering=True, use_tt=True)
-                move = res.best_move
             elif otype == "alphabeta":
                 res = alphabeta_search(
                     state, depth=opp_cfg["depth"], use_move_ordering=True, use_tt=True
@@ -227,29 +218,23 @@ def run_matchup(
 # ---------------------------------------------------------------------------
 
 def exp1_minimax_vs_alphabeta() -> list[dict[str, Any]]:
-    print("[Exp 1] Minimax vs Alpha-Beta Pruning across TTT 3x3, Gomoku 9x9, and Xiangqi 9x10...")
+    print("[Exp 1] Minimax vs Alpha-Beta Pruning across Tic-Tac-Toe 9x9 and Xiangqi 9x10...")
     rows: list[dict[str, Any]] = []
 
-    # 1a. 3x3 TTT empty board (depth 9)
-    ttt_empty = TicTacToeState()
-    # 1b. 3x3 TTT after 1 move (X at center, depth 8)
-    ttt_mid = TicTacToeState().apply_move(4)
-    # 1c. Gomoku 9x9 tactical midgame (6 stones, depth 2 & depth 3)
-    g9 = GomokuState(size=9, win_length=5, candidate_radius=1)
+    # 1a. Tic-Tac-Toe 9x9 (5-in-a-row) tactical midgame (6 stones, depth 2 & depth 3)
+    ttt9 = TicTacToeState(size=9, win_length=5, candidate_radius=1)
     for r, c in [(4, 4), (4, 5), (3, 4), (5, 5), (3, 5), (2, 4)]:
-        g9 = g9.apply_move(g9.idx(r, c))
-    # 1d. Xiangqi Standard Opening (44 moves, depth 2) & Skirmish (depth 2, 3)
+        ttt9 = ttt9.apply_move(ttt9.idx(r, c))
+    # 1b. Xiangqi Standard Opening (44 moves, depth 2) & Skirmish (depth 2, 3)
     xq_std = XiangqiState()
     xq_skirmish = XiangqiState.skirmish()
 
     benchmarks = [
-        ("Tic-Tac-Toe 3x3 (Empty)", ttt_empty, 9, True),
-        ("Tic-Tac-Toe 3x3 (After 1 ply)", ttt_mid, 8, True),
-        ("Gomoku 9x9 (Midgame, r=1)", g9, 2, True),
-        ("Gomoku 9x9 (Midgame, r=1)", g9, 3, True),
+        ("Tic-Tac-Toe 9x9 (Midgame, r=1)", ttt9, 2, True),
+        ("Tic-Tac-Toe 9x9 (Midgame, r=1)", ttt9, 3, True),
         ("Xiangqi 9x10 (Standard Opening)", xq_std, 2, True),
         ("Xiangqi 9x10 (Skirmish)", xq_skirmish, 2, True),
-        ("Xiangqi 9x10 (Skirmish)", xq_skirmish, 3, False),  # plain minimax d=3 has ~50k nodes, still fast!
+        ("Xiangqi 9x10 (Skirmish)", xq_skirmish, 3, False),
     ]
 
     for label, state, depth, run_plain in benchmarks:
@@ -304,45 +289,6 @@ def exp1_minimax_vs_alphabeta() -> list[dict[str, Any]]:
     return rows
 
 
-def exp2_ttt_mcts_never_loses(pool: ProcessPoolExecutor) -> dict[str, Any]:
-    print("[Exp 2] 3x3 Tic-Tac-Toe MCTS-UCT Verification (100 games each vs Optimal Alpha-Beta & Random)...")
-    vs_optimal = []
-    for iters in (100, 250, 500, 1000, 2000, 5000):
-        res = run_matchup(
-            pool,
-            game="ttt",
-            agent_cfg={"type": "mcts", "iterations": iters, "c": math.sqrt(2.0), "rollout": "random"},
-            opp_cfg={"type": "optimal_ttt"},
-            num_games=100,
-            base_seed=2000 + iters,
-        )
-        res["iterations"] = iters
-        vs_optimal.append(res)
-        print(
-            f"  vs Optimal (it={iters:4d}): W={res['wins']} D={res['draws']} L={res['losses']} "
-            f"(Non-loss={res['non_loss_rate']*100:.1f}%, {res['avg_move_ms']:.1f}ms)"
-        )
-
-    vs_random = []
-    for iters in (100, 500, 1000):
-        res = run_matchup(
-            pool,
-            game="ttt",
-            agent_cfg={"type": "mcts", "iterations": iters, "c": math.sqrt(2.0), "rollout": "random"},
-            opp_cfg={"type": "random"},
-            num_games=100,
-            base_seed=2500 + iters,
-        )
-        res["iterations"] = iters
-        vs_random.append(res)
-        print(
-            f"  vs Random  (it={iters:4d}): W={res['wins']} D={res['draws']} L={res['losses']} "
-            f"(Win={res['win_rate']*100:.1f}%)"
-        )
-
-    return {"vs_optimal": vs_optimal, "vs_random": vs_random}
-
-
 def exp3_c_vs_iterations_sweep(pool: ProcessPoolExecutor) -> list[dict[str, Any]]:
     print("[Exp 3] Sweeping c in {0.5, 1.0, 1.4, 2.0} x iterations in {100, 250, 500, 1000, 2000, 5000} (50 games each)...")
     c_values = [0.5, 1.0, 1.4, 2.0]
@@ -351,10 +297,10 @@ def exp3_c_vs_iterations_sweep(pool: ProcessPoolExecutor) -> list[dict[str, Any]
 
     for c_val in c_values:
         for iters in iter_values:
-            # Gomoku 7x7 5-in-a-row vs Semi-Tactical Opponent (50 games, alternating X/O)
+            # Tic-Tac-Toe 9x9 (5-in-a-row) vs Semi-Tactical Opponent (50 games, alternating X/O)
             res = run_matchup(
                 pool,
-                game="gomoku7",
+                game="tictactoe",
                 agent_cfg={
                     "type": "mcts",
                     "iterations": iters,
@@ -380,45 +326,26 @@ def exp3_c_vs_iterations_sweep(pool: ProcessPoolExecutor) -> list[dict[str, Any]
 
 def exp4_root_stats_and_robust_vs_max(pool: ProcessPoolExecutor) -> dict[str, Any]:
     print("[Exp 4] Root (W, N, W/N, UCT) Inspection & Empirical Robust Child (max N) vs Max Child (max W/N)...")
-    # 4a. Exact board from problem statement PDF page 3:
-    # O | X | .
-    # . | O | .
-    # X | . | .
-    # Turn: X (+1). Best move MUST block O's diagonal threat at cell 8 (bottom-right)!
-    pdf_board = (-1, 1, 0, 0, -1, 0, 1, 0, 0)
-    ttt_pdf = TicTacToeState(board=pdf_board, player=1, moves_played=4)
-    ttt_res = mcts_search(ttt_pdf, iterations=1000, exploration=1.414, rollout_policy="random", seed=42)
-    ttt_table = [
-        {
-            "move": ttt_pdf.format_move(st.move),
-            "wins": round(st.wins, 1),
-            "visits": st.visits,
-            "win_rate": round(st.win_rate, 4),
-            "uct": round(st.uct_score, 4),
-        }
-        for st in ttt_res.root_stats
-    ]
-
-    # 4b. Gomoku 9x9 tactical board with live threat
-    g9 = GomokuState(size=9, win_length=5, candidate_radius=2)
+    # 4a. Tic-Tac-Toe 9x9 tactical board with live threat
+    ttt9 = TicTacToeState(size=9, win_length=5, candidate_radius=2)
     for r, c in [(4, 4), (4, 5), (3, 4), (5, 5), (2, 4), (6, 5), (5, 4), (3, 5)]:
-        g9 = g9.apply_move(g9.idx(r, c))
-    g9_res = mcts_search(g9, iterations=1000, exploration=1.4, rollout_policy="random", seed=2026)
-    g9_table = [
+        ttt9 = ttt9.apply_move(ttt9.idx(r, c))
+    ttt9_res = mcts_search(ttt9, iterations=1000, exploration=1.4, rollout_policy="random", seed=2026)
+    ttt9_table = [
         {
-            "move": g9.format_move(st.move),
+            "move": ttt9.format_move(st.move),
             "wins": round(st.wins, 1),
             "visits": st.visits,
             "win_rate": round(st.win_rate, 4),
             "uct": round(st.uct_score, 4),
         }
-        for st in g9_res.root_stats[:10]
+        for st in ttt9_res.root_stats[:10]
     ]
 
-    # 4c. Empirical comparison: Robust Child (max N) vs Max Child (max W/N) over 60 games at low budget (it=150)
+    # 4b. Empirical comparison: Robust Child (max N) vs Max Child (max W/N) over 60 games at low budget (it=150)
     robust_vs_max = run_matchup(
         pool,
-        game="gomoku7",
+        game="tictactoe",
         agent_cfg={"type": "mcts", "iterations": 150, "c": 1.4, "rollout": "random", "final_selection": "robust"},
         opp_cfg={"type": "mcts", "iterations": 150, "c": 1.4, "rollout": "random", "final_selection": "max_winrate"},
         num_games=60,
@@ -427,7 +354,7 @@ def exp4_root_stats_and_robust_vs_max(pool: ProcessPoolExecutor) -> dict[str, An
     )
     robust_vs_tac = run_matchup(
         pool,
-        game="gomoku7",
+        game="tictactoe",
         agent_cfg={"type": "mcts", "iterations": 150, "c": 1.4, "rollout": "random", "final_selection": "robust"},
         opp_cfg={"type": "semi_tactical", "prob": 0.40},
         num_games=60,
@@ -436,7 +363,7 @@ def exp4_root_stats_and_robust_vs_max(pool: ProcessPoolExecutor) -> dict[str, An
     )
     maxwr_vs_tac = run_matchup(
         pool,
-        game="gomoku7",
+        game="tictactoe",
         agent_cfg={"type": "mcts", "iterations": 150, "c": 1.4, "rollout": "random", "final_selection": "max_winrate"},
         opp_cfg={"type": "semi_tactical", "prob": 0.40},
         num_games=60,
@@ -450,8 +377,7 @@ def exp4_root_stats_and_robust_vs_max(pool: ProcessPoolExecutor) -> dict[str, An
         f"  vs SemiTactical: Robust={robust_vs_tac['win_rate']*100:.1f}% vs MaxWinRate={maxwr_vs_tac['win_rate']*100:.1f}%"
     )
     return {
-        "ttt_pdf_root_table": ttt_table,
-        "gomoku9_root_table": g9_table,
+        "tictactoe9_root_table": ttt9_table,
         "robust_vs_max_h2h": robust_vs_max,
         "robust_vs_tactical": robust_vs_tac,
         "max_winrate_vs_tactical": maxwr_vs_tac,
@@ -459,13 +385,13 @@ def exp4_root_stats_and_robust_vs_max(pool: ProcessPoolExecutor) -> dict[str, An
 
 
 def exp5_rollout_comparison(pool: ProcessPoolExecutor) -> list[dict[str, Any]]:
-    print("[Exp 5] Gomoku 9x9 (5-in-a-row): Random vs Tactical Heuristic vs Value-Cutoff Rollouts (50 games each)...")
+    print("[Exp 5] Tic-Tac-Toe 9x9 (5-in-a-row): Random vs Tactical Heuristic vs Value-Cutoff Rollouts (50 games each)...")
     rows: list[dict[str, Any]] = []
     for policy in ("random", "heuristic", "value_cutoff"):
         for iters in (100, 300, 600, 1000):
             res = run_matchup(
                 pool,
-                game="gomoku9",
+                game="tictactoe",
                 agent_cfg={
                     "type": "mcts",
                     "iterations": iters,
@@ -488,10 +414,10 @@ def exp5_rollout_comparison(pool: ProcessPoolExecutor) -> list[dict[str, Any]]:
                 f"WinRate={res['win_rate']*100:5.1f}% ({res['avg_move_ms']:6.1f}ms)"
             )
 
-    # Also evaluate Gomoku 9x9 MCTS vs pure Random opponent (50 games) for required summary table
+    # Also evaluate Tic-Tac-Toe 9x9 MCTS vs pure Random opponent (50 games) for required summary table
     vs_rand = run_matchup(
         pool,
-        game="gomoku9",
+        game="tictactoe",
         agent_cfg={"type": "mcts", "iterations": 500, "c": 1.4, "rollout": "heuristic", "max_rollout_steps": 60},
         opp_cfg={"type": "random"},
         num_games=50,
@@ -500,7 +426,7 @@ def exp5_rollout_comparison(pool: ProcessPoolExecutor) -> list[dict[str, Any]]:
     vs_rand["rollout_policy"] = "heuristic_vs_random"
     vs_rand["iterations"] = 500
     rows.append(vs_rand)
-    print(f"  Gomoku 9x9 Heuristic(it=500) vs Random: W={vs_rand['wins']} D={vs_rand['draws']} L={vs_rand['losses']}")
+    print(f"  Tic-Tac-Toe 9x9 Heuristic(it=500) vs Random: W={vs_rand['wins']} D={vs_rand['draws']} L={vs_rand['losses']}")
     return rows
 
 
@@ -519,7 +445,7 @@ def exp6_uct_variants_ablation(pool: ProcessPoolExecutor) -> list[dict[str, Any]
     for var_key, var_label in variants:
         res = run_matchup(
             pool,
-            game="gomoku7",
+            game="tictactoe",
             agent_cfg={
                 "type": "mcts",
                 "iterations": 500,
@@ -688,8 +614,6 @@ def main() -> None:
     with ProcessPoolExecutor(max_workers=workers) as pool:
         results["exp1_minimax_vs_alphabeta"] = exp1_minimax_vs_alphabeta()
         checkpoint()
-        results["exp2_ttt_mcts_never_loses"] = exp2_ttt_mcts_never_loses(pool)
-        checkpoint()
         results["exp3_c_vs_iterations"] = exp3_c_vs_iterations_sweep(pool)
         checkpoint()
         results["exp4_root_and_robust_vs_max"] = exp4_root_stats_and_robust_vs_max(pool)
@@ -707,7 +631,7 @@ def main() -> None:
     results["meta"]["total_elapsed_sec"] = round(total_sec, 2)
     checkpoint()
 
-    print(f"\nALL 8 EXPERIMENTS COMPLETED in {total_sec:.1f}s! Saved to {out_path}", flush=True)
+    print(f"\nALL 7 EXPERIMENTS COMPLETED in {total_sec:.1f}s! Saved to {out_path}", flush=True)
 
 
 if __name__ == "__main__":

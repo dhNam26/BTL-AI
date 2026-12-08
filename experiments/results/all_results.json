@@ -10,45 +10,7 @@
   },
   "exp1_minimax_vs_alphabeta": [
     {
-      "game": "Tic-Tac-Toe 3x3 (Empty)",
-      "depth": 9,
-      "minimax_nodes": 549946,
-      "minimax_ms": 839.7,
-      "ab_natural_nodes": 20866,
-      "ab_natural_cutoffs": 7692,
-      "ab_natural_ms": 38.34,
-      "ab_ordered_nodes": 7865,
-      "ab_ordered_cutoffs": 2854,
-      "ab_ordered_ms": 15.96,
-      "ab_tt_nodes": 2172,
-      "ab_tt_cutoffs": 633,
-      "ab_tt_hits": 616,
-      "ab_tt_ms": 8.29,
-      "reduction_ordered_pct": 98.57,
-      "reduction_tt_pct": 99.61,
-      "exact_value": 0.0
-    },
-    {
-      "game": "Tic-Tac-Toe 3x3 (After 1 ply)",
-      "depth": 8,
-      "minimax_nodes": 55505,
-      "minimax_ms": 93.19,
-      "ab_natural_nodes": 2459,
-      "ab_natural_cutoffs": 965,
-      "ab_natural_ms": 4.12,
-      "ab_ordered_nodes": 2174,
-      "ab_ordered_cutoffs": 780,
-      "ab_ordered_ms": 3.55,
-      "ab_tt_nodes": 972,
-      "ab_tt_cutoffs": 290,
-      "ab_tt_hits": 239,
-      "ab_tt_ms": 1.85,
-      "reduction_ordered_pct": 96.08,
-      "reduction_tt_pct": 98.25,
-      "exact_value": 0.0
-    },
-    {
-      "game": "Gomoku 9x9 (Midgame, r=1)",
+      "game": "Tic-Tac-Toe 9x9 (Midgame, r=1)",
       "depth": 2,
       "minimax_nodes": 309,
       "minimax_ms": 6.94,
@@ -67,7 +29,7 @@
       "exact_value": 989.25
     },
     {
-      "game": "Gomoku 9x9 (Midgame, r=1)",
+      "game": "Tic-Tac-Toe 9x9 (Midgame, r=1)",
       "depth": 3,
       "minimax_nodes": 6246,
       "minimax_ms": 145.09,
@@ -143,138 +105,6 @@
       "exact_value": 202.0
     }
   ],
-  "exp2_ttt_mcts_never_loses": {
-    "vs_optimal": [
-      {
-        "games": 100,
-        "wins": 0,
-        "draws": 91,
-        "losses": 9,
-        "win_rate": 0.0,
-        "draw_rate": 0.91,
-        "loss_rate": 0.09,
-        "non_loss_rate": 0.91,
-        "score_rate": 0.455,
-        "avg_move_ms": 1.44,
-        "avg_nodes": 61.6,
-        "iterations": 100
-      },
-      {
-        "games": 100,
-        "wins": 0,
-        "draws": 95,
-        "losses": 5,
-        "win_rate": 0.0,
-        "draw_rate": 0.95,
-        "loss_rate": 0.05,
-        "non_loss_rate": 0.95,
-        "score_rate": 0.475,
-        "avg_move_ms": 3.93,
-        "avg_nodes": 129.2,
-        "iterations": 250
-      },
-      {
-        "games": 100,
-        "wins": 0,
-        "draws": 100,
-        "losses": 0,
-        "win_rate": 0.0,
-        "draw_rate": 1.0,
-        "loss_rate": 0.0,
-        "non_loss_rate": 1.0,
-        "score_rate": 0.5,
-        "avg_move_ms": 7.71,
-        "avg_nodes": 221.5,
-        "iterations": 500
-      },
-      {
-        "games": 100,
-        "wins": 0,
-        "draws": 100,
-        "losses": 0,
-        "win_rate": 0.0,
-        "draw_rate": 1.0,
-        "loss_rate": 0.0,
-        "non_loss_rate": 1.0,
-        "score_rate": 0.5,
-        "avg_move_ms": 12.92,
-        "avg_nodes": 386.3,
-        "iterations": 1000
-      },
-      {
-        "games": 100,
-        "wins": 0,
-        "draws": 100,
-        "losses": 0,
-        "win_rate": 0.0,
-        "draw_rate": 1.0,
-        "loss_rate": 0.0,
-        "non_loss_rate": 1.0,
-        "score_rate": 0.5,
-        "avg_move_ms": 26.71,
-        "avg_nodes": 669.4,
-        "iterations": 2000
-      },
-      {
-        "games": 100,
-        "wins": 0,
-        "draws": 100,
-        "losses": 0,
-        "win_rate": 0.0,
-        "draw_rate": 1.0,
-        "loss_rate": 0.0,
-        "non_loss_rate": 1.0,
-        "score_rate": 0.5,
-        "avg_move_ms": 66.29,
-        "avg_nodes": 1354.6,
-        "iterations": 5000
-      }
-    ],
-    "vs_random": [
-      {
-        "games": 100,
-        "wins": 95,
-        "draws": 3,
-        "losses": 2,
-        "win_rate": 0.95,
-        "draw_rate": 0.03,
-        "loss_rate": 0.02,
-        "non_loss_rate": 0.98,
-        "score_rate": 0.965,
-        "avg_move_ms": 1.67,
-        "avg_nodes": 76.5,
-        "iterations": 100
-      },
-      {
-        "games": 100,
-        "wins": 95,
-        "draws": 5,
-        "losses": 0,
-        "win_rate": 0.95,
-        "draw_rate": 0.05,
-        "loss_rate": 0.0,
-        "non_loss_rate": 1.0,
-        "score_rate": 0.975,
-        "avg_move_ms": 8.29,
-        "avg_nodes": 307.2,
-        "iterations": 500
-      },
-      {
-        "games": 100,
-        "wins": 96,
-        "draws": 3,
-        "losses": 1,
-        "win_rate": 0.96,
-        "draw_rate": 0.03,
-        "loss_rate": 0.01,
-        "non_loss_rate": 0.99,
-        "score_rate": 0.975,
-        "avg_move_ms": 15.95,
-        "avg_nodes": 546.3,
-        "iterations": 1000
-      }
-    ]
-  },
   "exp3_c_vs_iterations": [
     {
       "games": 50,
@@ -638,44 +468,7 @@
     }
   ],
   "exp4_root_and_robust_vs_max": {
-    "ttt_pdf_root_table": [
-      {
-        "move": "(2,2) [cell 9]",
-        "wins": 486.0,
-        "visits": 795,
-        "win_rate": 0.6113,
-        "uct": 0.7431
-      },
-      {
-        "move": "(2,1) [cell 8]",
-        "wins": 16.0,
-        "visits": 61,
-        "win_rate": 0.2623,
-        "uct": 0.7381
-      },
-      {
-        "move": "(1,2) [cell 6]",
-        "wins": 13.0,
-        "visits": 55,
-        "win_rate": 0.2364,
-        "uct": 0.7375
-      },
-      {
-        "move": "(1,0) [cell 4]",
-        "wins": 9.0,
-        "visits": 47,
-        "win_rate": 0.1915,
-        "uct": 0.7336
-      },
-      {
-        "move": "(0,2) [cell 3]",
-        "wins": 7.0,
-        "visits": 42,
-        "win_rate": 0.1667,
-        "uct": 0.7401
-      }
-    ],
-    "gomoku9_root_table": [
+    "tictactoe9_root_table": [
       {
         "move": "(1,4)",
         "wins": 96.0,

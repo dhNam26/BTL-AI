@@ -1,32 +1,12 @@
-"""Monte Carlo Tree Search (MCTS) with UCT, UCT Formula Variants, and Improved Rollouts.
-
-Supported Selection Formulas (`uct_variant`):
-- "uct"        : Standard UCT = W/N + c * sqrt(ln(N_p) / N)
-- "no_sqrt"    : Ablation without square root = W/N + c * (ln(N_p) / N)
-- "no_ln"      : Ablation without logarithm   = W/N + c * sqrt(1 / N)
-- "linear"     : Linear decay exploration     = W/N + c / N
-- "greedy"     : Pure exploitation (c = 0)    = W/N
-- "ucb1_tuned" : Variance-aware UCB1-Tuned (Auer et al., 2002)
-- "puct"       : Heuristic-Prior UCT (AlphaZero-style PUCT)
-
-Supported Simulation Policies (`rollout_policy`):
-- "random"       : Uniform random playout to terminal state
-- "heuristic"    : Tactical heuristic playout (win/block/threat/capture)
-- "value_cutoff" : Short tactical playout + static value evaluation (Value-Network precursor)
-"""
-
 from __future__ import annotations
 
 import math
 import random
 import time
-# from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from ..games.base import GameState
 
 
-# @dataclass
 class RootChildStats:
     def __init__(self, move, wins, visits, win_rate, uct_score, prior):
         self.move = move
@@ -35,37 +15,18 @@ class RootChildStats:
         self.win_rate = win_rate
         self.uct_score = uct_score
         self.prior = prior
-    # """Per-move statistics at the MCTS root for reporting and analysis."""
 
-    # move: Any
-    # wins: float
-    # visits: int
-    # win_rate: float
-    # uct_score: float
-    # prior: float
-
-
-# @dataclass
 class MCTSResult:
+    # result output form
     def __init__(self, best_move, root_visits, tree_nodes, elapsed_ms, root_stats=None):
         self.best_move = best_move
         self.root_visits = root_visits
         self.tree_nodes = tree_nodes
         self.elapsed_ms = elapsed_ms
         self.root_stats = root_stats if root_stats is not None else []
-        
-    # """Structured output of an MCTS search."""
-
-    # best_move: Any
-    # root_visits: int
-    # tree_nodes: int
-    # elapsed_ms: float
-    # root_stats: list[RootChildStats] = field(default_factory=list)
 
 
 class MCTSNode:
-    """Tree node storing statistics from the perspective of `player_just_moved`."""
-
     __slots__ = (
         "state",
         "parent",
@@ -80,15 +41,7 @@ class MCTSNode:
         "sum_sq",
     )
 
-    def __init__(
-        self,
-        state: GameState,
-        parent: Optional["MCTSNode"] = None,
-        move: Any = None,
-        player_just_moved: Optional[int] = None,
-        prior: float = 1.0,
-        use_priors: bool = False,
-    ) -> None:
+    def __init__(self, state: Any, parent: Optional["MCTSNode"] = None, move: Any = None, player_just_moved: Optional[int] = None, prior: float = 1.0, use_priors: bool = False, prior_decay: float = 0.35) -> None:
         self.state = state
         self.parent = parent
         self.move = move
@@ -99,14 +52,17 @@ class MCTSNode:
         self.wins: float = 0.0
         self.sum_sq: float = 0.0
 
+
+        # use for puct
         if state.is_terminal():
             self.untried_moves: list[Any] = []
             self.untried_priors: list[float] = []
         elif use_priors:
             ordered = state.ordered_moves()
             n = len(ordered)
-            # Rank-based geometric prior favoring top heuristic moves while remaining strictly > 0
-            weights = [math.exp(-0.35 * rank) for rank in range(n)]
+            # strickly > 0, gán trọng số giảm dần theo cấp số nhân theo công thức w = e^(-prior_decay * rank)
+            # tác dụng: ưu tiên các nước heuristic có xác suất cao nhưng không loại bỏ các nước có xs > 0
+            weights = [math.exp(-prior_decay * rank) for rank in range(n)]
             total_w = sum(weights) or 1.0
             # Store reversed so .pop() expands highest-prior moves first in O(1)
             self.untried_moves = list(reversed(ordered))
@@ -148,7 +104,7 @@ class MCTSNode:
 
 
 def _simulate(
-    state: GameState,
+    state: Any,
     rollout_policy: str,
     rng: random.Random,
     max_rollout_steps: int,
@@ -194,7 +150,7 @@ def _simulate(
 
 
 def mcts_search(
-    root_state: GameState,
+    root_state: Any,
     iterations: int = 1000,
     exploration: float = math.sqrt(2.0),
     uct_variant: str = "uct",
@@ -203,15 +159,40 @@ def mcts_search(
     seed: Optional[int] = None,
     max_rollout_steps: int = 100,
     cutoff_steps: int = 6,
+    prior_decay: float = 0.35,
+    tactical_root: bool = False,
 ) -> MCTSResult:
-    """Run MCTS for `iterations` simulations and return the selected move and root stats."""
     start = time.perf_counter()
     rng = random.Random(seed)
     use_priors = uct_variant == "puct"
 
-    root = MCTSNode(root_state, use_priors=use_priors)
+    root = MCTSNode(root_state, use_priors=use_priors, prior_decay=prior_decay)
     if root_state.is_terminal() or not root.untried_moves:
         raise RuntimeError("No legal moves available for MCTS search.")
+
+    # Optional tactical root safeguard: take immediate win or block immediate loss
+    if tactical_root and hasattr(root_state, "is_winning_move"):
+        cur_p = root_state.current_player
+        for m in root.untried_moves:
+            if root_state.is_winning_move(m, cur_p):
+                elapsed_ms = (time.perf_counter() - start) * 1000.0
+                return MCTSResult(
+                    best_move=m,
+                    root_visits=1,
+                    tree_nodes=1,
+                    elapsed_ms=elapsed_ms,
+                    root_stats=[RootChildStats(m, 1.0, 1, 1.0, 1.0, 1.0)],
+                )
+        for m in root.untried_moves:
+            if root_state.is_winning_move(m, -cur_p):
+                elapsed_ms = (time.perf_counter() - start) * 1000.0
+                return MCTSResult(
+                    best_move=m,
+                    root_visits=1,
+                    tree_nodes=1,
+                    elapsed_ms=elapsed_ms,
+                    root_stats=[RootChildStats(m, 0.5, 1, 0.5, 0.5, 1.0)],
+                )
 
     tree_nodes = 1
 
@@ -248,6 +229,7 @@ def mcts_search(
                 player_just_moved=node.state.current_player,
                 prior=prior,
                 use_priors=use_priors,
+                prior_decay=prior_decay,
             )
             node.children.append(child)
             node = child

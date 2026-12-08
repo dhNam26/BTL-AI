@@ -6,6 +6,7 @@
   .tick { font-size: 10px; fill: #334155; }
   .legend { font-size: 10px; }
   .val { font-size: 9.5px; font-weight: bold; }
+  .bar-val { font-size: 8px; font-weight: bold; }
 </style>
 <rect width="760" height="365" fill="#ffffff"/>
 <text x="380.0" y="22" text-anchor="middle" class="title">Bonus Extensions: (a) Xiangqi AI Strength &amp; (b) Last-Mile Delivery Routing Cost</text>

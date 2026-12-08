@@ -1,4 +1,4 @@
-"""Interactive Tkinter GUI Demo for Oral Defense (Tic-Tac-Toe 3x3, Gomoku 5-in-a-row, Xiangqi).
+"""Interactive Tkinter GUI Demo for Oral Defense (Tic-Tac-Toe 9x9 5-in-a-row, Xiangqi).
 
 Requires only Python's standard library (tkinter). Displays live search telemetry:
 - Minimax / Alpha-Beta: value, nodes visited, Alpha-Beta cutoffs, runtime (ms).
@@ -10,7 +10,7 @@ Run:
 
 from __future__ import annotations
 
-import math
+import json
 import sys
 import threading
 import tkinter as tk
@@ -24,7 +24,6 @@ if str(ROOT) not in sys.path:
 
 from src.algorithms.mcts import mcts_search
 from src.algorithms.minimax import alphabeta_search, minimax_search
-from src.games.gomoku import GomokuState
 from src.games.tictactoe import TicTacToeState
 from src.games.xiangqi import COLS as XQ_COLS, PIECE_UNICODE, ROWS as XQ_ROWS, XiangqiState
 
@@ -37,7 +36,7 @@ class BoardGameGUI:
         self.root.configure(bg="#1e222a")
 
         self.state: Any = None
-        self.game_type = tk.StringVar(value="Gomoku 9x9 (5-in-a-row)")
+        self.game_type = tk.StringVar(value="Tic-Tac-Toe 9x9 (5-in-a-row)")
         self.algo_type = tk.StringVar(value="MCTS-UCT (Heuristic)")
         self.depth_var = tk.IntVar(value=2)
         self.iter_var = tk.IntVar(value=1000)
@@ -58,9 +57,9 @@ class BoardGameGUI:
         game_cb = ttk.Combobox(
             ctrl,
             textvariable=self.game_type,
-            values=["Tic-Tac-Toe 3x3", "Gomoku 9x9 (5-in-a-row)", "Xiangqi 9x10 (Co Tuong)"],
+            values=["Tic-Tac-Toe 9x9 (5-in-a-row)", "Xiangqi 9x10 (Co Tuong)"],
             state="readonly",
-            width=23,
+            width=26,
         )
         game_cb.pack(side=tk.LEFT, padx=(0, 12))
 
@@ -157,9 +156,7 @@ class BoardGameGUI:
         self.selected_xq_cell = None
         gt = self.game_type.get()
         if gt.startswith("Tic-Tac-Toe"):
-            self.state = TicTacToeState()
-        elif gt.startswith("Gomoku"):
-            self.state = GomokuState(size=9, win_length=5)
+            self.state = TicTacToeState(size=9, win_length=5)
         else:
             self.state = XiangqiState()
 
@@ -192,48 +189,65 @@ class BoardGameGUI:
     def draw_board(self) -> None:
         self.canvas.delete("all")
         if isinstance(self.state, TicTacToeState):
-            self._draw_ttt()
-        elif isinstance(self.state, GomokuState):
-            self._draw_gomoku()
+            self._draw_tictactoe()
         elif isinstance(self.state, XiangqiState):
             self._draw_xiangqi()
 
-    def _draw_ttt(self) -> None:
-        margin, cell = 70, 140
-        for i in range(4):
-            self.canvas.create_line(margin + i * cell, margin, margin + i * cell, margin + 3 * cell, width=3, fill="#3b2f2f")
-            self.canvas.create_line(margin, margin + i * cell, margin + 3 * cell, margin + i * cell, width=3, fill="#3b2f2f")
-        for idx, val in enumerate(self.state.board):
-            r, c = divmod(idx, 3)
-            cx = margin + c * cell + cell // 2
-            cy = margin + r * cell + cell // 2
-            if val == 1:
-                self.canvas.create_line(cx - 40, cy - 40, cx + 40, cy + 40, width=7, fill="#c0392b")
-                self.canvas.create_line(cx + 40, cy - 40, cx - 40, cy + 40, width=7, fill="#c0392b")
-            elif val == -1:
-                self.canvas.create_oval(cx - 42, cy - 42, cx + 42, cy + 42, width=7, outline="#2471a3")
-
-    def _draw_gomoku(self) -> None:
+    def _tictactoe_geometry(self) -> tuple[int, int, float]:
         n = self.state.size
         margin = 45
-        cell = 470 // (n - 1)
-        for i in range(n):
-            p = margin + i * cell
-            self.canvas.create_line(margin, p, margin + (n - 1) * cell, p, fill="#5d4037", width=1.5)
-            self.canvas.create_line(p, margin, p, margin + (n - 1) * cell, fill="#5d4037", width=1.5)
-            self.canvas.create_text(margin - 22, p, text=str(i), fill="#4e342e", font=("Consolas", 9))
-            self.canvas.create_text(p, margin - 22, text=str(i), fill="#4e342e", font=("Consolas", 9))
-        rad = max(12, cell // 2 - 4)
-        for idx, val in enumerate(self.state.board):
-            if val == 0:
-                continue
-            r, c = divmod(idx, n)
-            cx, cy = margin + c * cell, margin + r * cell
-            color = "#1a1a1a" if val == 1 else "#fafafa"
-            outline = "#000000" if val == 1 else "#333333"
-            self.canvas.create_oval(cx - rad, cy - rad, cx + rad, cy + rad, fill=color, outline=outline, width=2)
-            if idx == self.state.last_move:
-                self.canvas.create_oval(cx - 5, cy - 5, cx + 5, cy + 5, fill="#e74c3c", outline="")
+        cell = 470 / n
+        return n, margin, cell
+
+
+    def _draw_tictactoe(self) -> None:
+        n, margin, cell = self._tictactoe_geometry()
+        gap = min(3, cell * 0.05)
+
+        for col in range(n):
+            label = chr(ord("A") + col) if col < 26 else str(col + 1)
+            self.canvas.create_text(
+                margin + (col + 0.5) * cell, margin - 17,
+                text=label, fill="#64748b",
+            )
+
+        for idx, value in enumerate(self.state.board):
+            row, col = divmod(idx, n)
+            x = margin + col * cell
+            y = margin + row * cell
+            cx, cy = x + cell / 2, y + cell / 2
+
+            self.canvas.create_rectangle(
+                x + gap, y + gap, x + cell - gap, y + cell - gap,
+                fill="#dbeafe" if idx == self.state.last_move else "#f1f5f9",
+                outline="#cbd5e1",
+            )
+
+            if cell >= 35:
+                label = chr(ord("A") + col) if col < 26 else str(col + 1)
+                self.canvas.create_text(
+                    x + gap + 4, y + gap + 3,
+                    text=f"{label}{row}", anchor="nw",
+                    fill="#64748b", font=("Segoe UI", 8),
+                )
+
+            if value:
+                self.canvas.create_text(
+                    cx, cy,
+                    text="X" if value == 1 else "O",
+                    fill="#2563eb" if value == 1 else "#e11d48",
+                    font=("Segoe UI", max(8, int(cell * 0.43)), "bold"),
+                )
+
+
+    def _tictactoe_index_at(self, x: float, y: float) -> int | None:
+        n, margin, cell = self._tictactoe_geometry()
+        col = int((x - margin) // cell)
+        row = int((y - margin) // cell)
+
+        if 0 <= row < n and 0 <= col < n:
+            return row * n + col
+        return None
 
     def _draw_xiangqi(self) -> None:
         mx, my, cell = 45, 35, 58
@@ -275,14 +289,6 @@ class BoardGameGUI:
 
         move = None
         if isinstance(self.state, TicTacToeState):
-            margin, cell = 70, 140
-            c = (event.x - margin) // cell
-            r = (event.y - margin) // cell
-            if 0 <= r < 3 and 0 <= c < 3:
-                cand = r * 3 + c
-                if cand in self.state.legal_moves():
-                    move = cand
-        elif isinstance(self.state, GomokuState):
             n = self.state.size
             margin = 45
             cell = 470 // (n - 1)
@@ -337,6 +343,7 @@ class BoardGameGUI:
         c_val = self.c_var.get()
 
         def worker() -> None:
+            nonlocal c_val
             if algo == "Minimax (Plain)":
                 res = minimax_search(state_snap, depth=depth)
                 log_msg = (
@@ -361,15 +368,31 @@ class BoardGameGUI:
                     "MCTS-PUCT": ("puct", "value_cutoff"),
                 }
                 variant, rollout = variant_map[algo]
+                extra_kwargs: dict[str, Any] = {"tactical_root": True}
+                weights_note = ""
+                if isinstance(state_snap, TicTacToeState) and variant == "puct":
+                    w_path = ROOT / "models" / "tictactoe_weights.json"
+                    if w_path.exists():
+                        try:
+                            w_data = json.loads(w_path.read_text(encoding="utf-8"))
+                            state_snap.weights = w_data.get("tictactoe")
+                            mcts_w = w_data.get("mcts", {})
+                            extra_kwargs["prior_decay"] = mcts_w.get("prior_decay", 0.35)
+                            extra_kwargs["cutoff_steps"] = mcts_w.get("cutoff_steps", 6)
+                            c_val = mcts_w.get("exploration_c", c_val)
+                            weights_note = f" [trained gen={w_data.get('generation', '?')}]"
+                        except Exception:
+                            pass
                 res = mcts_search(
                     state_snap,
                     iterations=iters,
                     exploration=c_val,
                     uct_variant=variant,
                     rollout_policy=rollout,
+                    **extra_kwargs,
                 )
                 lines = [
-                    f"[{algo} c={c_val:.2f} it={iters}] move={state_snap.format_move(res.best_move)} "
+                    f"[{algo}{weights_note} c={c_val:.2f} it={iters}] move={state_snap.format_move(res.best_move)} "
                     f"nodes={res.tree_nodes} time={res.elapsed_ms:.1f}ms"
                 ]
                 lines.append(f"  {'Move':<14} {'W':>7} {'N':>5} {'W/N':>7} {'Score':>7}")

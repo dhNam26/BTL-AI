@@ -6,7 +6,6 @@ import math
 import random
 from typing import Any, Optional
 
-from ..games.base import GameState
 from .mcts import MCTSResult, mcts_search
 from .minimax import SearchResult, alphabeta_search, minimax_search
 
@@ -14,7 +13,7 @@ from .minimax import SearchResult, alphabeta_search, minimax_search
 class Agent:
     name: str = "Agent"
 
-    def select_move(self, state: GameState) -> tuple[Any, Any]:
+    def select_move(self, state: Any) -> tuple[Any, Any]:
         """Return (move, metadata)."""
         raise NotImplementedError
 
@@ -24,7 +23,7 @@ class RandomAgent(Agent):
         self.rng = random.Random(seed)
         self.name = "Random"
 
-    def select_move(self, state: GameState) -> tuple[Any, dict[str, Any]]:
+    def select_move(self, state: Any) -> tuple[Any, dict[str, Any]]:
         return self.rng.choice(state.legal_moves()), {}
 
 
@@ -35,7 +34,7 @@ class GreedyAgent(Agent):
         self.rng = random.Random(seed)
         self.name = "GreedyHeuristic"
 
-    def select_move(self, state: GameState) -> tuple[Any, dict[str, Any]]:
+    def select_move(self, state: Any) -> tuple[Any, dict[str, Any]]:
         moves = state.ordered_moves()
         # Deterministic top heuristic move
         return moves[0], {}
@@ -56,7 +55,7 @@ class MinimaxAgent(Agent):
         algo = "AlphaBeta" if use_alphabeta else "Minimax"
         self.name = f"{algo}(d={depth})"
 
-    def select_move(self, state: GameState) -> tuple[Any, SearchResult]:
+    def select_move(self, state: Any) -> tuple[Any, SearchResult]:
         if self.use_alphabeta:
             res = alphabeta_search(
                 state,
@@ -97,7 +96,7 @@ class MCTSAgent(Agent):
             f"MCTS({uct_variant}, {rollout_policy}, c={exploration:.2f}, it={iterations})"
         )
 
-    def select_move(self, state: GameState) -> tuple[Any, MCTSResult]:
+    def select_move(self, state: Any) -> tuple[Any, MCTSResult]:
         move_seed = self.rng.randint(0, 2**31 - 1)
         res = mcts_search(
             state,

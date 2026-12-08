@@ -35,10 +35,12 @@ class Order:
 
 @dataclass
 class DeliveryInstance:
-    depot: tuple[float, float]
-    orders: list[Order]
-    speed: float = 1.0
-    late_penalty: float = 4.0
+    def __init__(self, depot: tuple[float, float], orders: list[Order], speed: float = 1, late_penalty: float = 4):
+        self.depot = depot
+        self.orders = orders
+        self.speed = speed
+        self.late_penalty = late_penalty
+
 
     def distance(self, p1: tuple[float, float], p2: tuple[float, float]) -> float:
         return math.hypot(p1[0] - p2[0], p1[1] - p2[1])

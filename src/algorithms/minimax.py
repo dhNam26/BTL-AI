@@ -1,16 +1,9 @@
-"""Minimax and Alpha-Beta Pruning with Move Ordering and optional Transposition Table."""
-
 from __future__ import annotations
 
 import math
 import time
-# from dataclasses import dataclass, field
 from typing import Any, Optional
 
-from ..games.base import GameState
-
-
-# @dataclass
 class SearchResult:
     def __init__(self, best_move, best_value, nodes_visited, cutoffs, tt_hits, elapsed_ms, root_values=None):
         self.best_move = best_move
@@ -20,24 +13,15 @@ class SearchResult:
         self.tt_hits = tt_hits
         self.elapsed_ms = elapsed_ms
         self.root_values = root_values if root_values is not None else []
-    # """Structured output of a Minimax or Alpha-Beta search."""
-
-    # best_move: Any
-    # best_value: float
-    # nodes_visited: int
-    # cutoffs: int
-    # tt_hits: int
-    # elapsed_ms: float
-    # root_values: list[tuple[Any, float]] = field(default_factory=list)
 
 
-def minimax_search(state: GameState, depth: int, using_move_ordering: bool=False) -> SearchResult:
+def minimax_search(state: Any, depth: int, use_move_ordering: bool = False) -> SearchResult:
     """Plain depth-limited Minimax (no pruning) for baseline comparison."""
     start = time.perf_counter()
     perspective = state.current_player
     stats = {"nodes": 0}
 
-    def recurse(node: GameState, d: int, maximizing: bool) -> float:
+    def recurse(node: Any, d: int, maximizing: bool) -> float:
         stats["nodes"] += 1
         if d == 0 or node.is_terminal():
             return node.evaluate(perspective)
@@ -88,7 +72,7 @@ def minimax_search(state: GameState, depth: int, using_move_ordering: bool=False
 
 
 def alphabeta_search(
-    state: GameState,
+    state: Any,
     depth: int,
     use_move_ordering: bool = True,
     use_tt: bool = False,
@@ -101,7 +85,7 @@ def alphabeta_search(
     tt: dict[Any, tuple[int, int, float]] = {}
 
     def recurse(
-        node: GameState,
+        node: Any,
         d: int,
         alpha: float,
         beta: float,

@@ -1,8 +1,7 @@
-"""Interactive CLI Demo for Tic-Tac-Toe 3x3, Gomoku 5-in-a-row, Xiangqi, and Delivery Bonus.
+"""Interactive CLI Demo for Tic-Tac-Toe 9x9 (5-in-a-row), Xiangqi, and Delivery Bonus.
 
 Usage examples:
-    python -m demo.cli --game tictactoe --algo mcts --iterations 1000 --human
-    python -m demo.cli --game gomoku --size 9 --algo mcts --rollout heuristic --iterations 1000 --human
+    python -m demo.cli --game tictactoe --size 9 --algo mcts --rollout heuristic --iterations 1000 --human
     python -m demo.cli --game xiangqi --algo alphabeta --depth 2 --human
     python -m demo.cli --game delivery --orders 12 --iterations 2000
 """
@@ -27,7 +26,6 @@ from src.bonus.delivery_scheduling import (
     solve_mcts,
     solve_nearest_neighbor,
 )
-from src.games.gomoku import GomokuState
 from src.games.tictactoe import TicTacToeState
 from src.games.xiangqi import XiangqiState
 
@@ -80,9 +78,6 @@ def prompt_human_move(state, game_name: str):
     while True:
         try:
             if game_name == "tictactoe":
-                raw = input("Your move (cell 1..9): ").strip()
-                move = int(raw) - 1
-            elif game_name == "gomoku":
                 raw = input(f"Your move (row col, 0..{state.size - 1}): ").strip()
                 r, c = map(int, raw.split())
                 move = r * state.size + c
@@ -99,9 +94,7 @@ def prompt_human_move(state, game_name: str):
 
 def run_board_demo(args: argparse.Namespace) -> None:
     if args.game == "tictactoe":
-        state = TicTacToeState()
-    elif args.game == "gomoku":
-        state = GomokuState(size=args.size, win_length=5)
+        state = TicTacToeState(size=args.size, win_length=5)
     elif args.game == "xiangqi":
         state = XiangqiState.skirmish() if args.skirmish else XiangqiState()
     else:
@@ -152,9 +145,9 @@ def run_delivery_demo(args: argparse.Namespace) -> None:
 
 def parse_args() -> argparse.Namespace:
     ap = argparse.ArgumentParser(description="AI BTL Interactive Demo")
-    ap.add_argument("--game", choices=["tictactoe", "gomoku", "xiangqi", "delivery"], default="gomoku")
+    ap.add_argument("--game", choices=["tictactoe", "xiangqi", "delivery"], default="tictactoe")
     ap.add_argument("--algo", choices=["minimax", "alphabeta", "mcts"], default="mcts")
-    ap.add_argument("--size", type=int, default=9, help="Gomoku board size")
+    ap.add_argument("--size", type=int, default=9, help="Tic-Tac-Toe board size (default 9)")
     ap.add_argument("--depth", type=int, default=2, help="Minimax/Alpha-Beta depth")
     ap.add_argument("--iterations", type=int, default=1000, help="MCTS iterations")
     ap.add_argument("--c", type=float, default=math.sqrt(2.0), help="UCT exploration constant")

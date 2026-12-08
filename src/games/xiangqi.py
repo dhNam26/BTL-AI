@@ -21,8 +21,6 @@ import math
 import random
 from typing import Optional
 
-from .base import GameState
-
 ROWS = 10
 COLS = 9
 
@@ -143,6 +141,7 @@ SKIRMISH_LAYOUT = (
 Move = tuple[int, int, int, int]  # (r1, c1, r2, c2)
 
 
+
 def _layout_to_board(layout: tuple[str, ...]) -> list[int]:
     board = [0] * (ROWS * COLS)
     for r, row_str in enumerate(layout):
@@ -151,7 +150,7 @@ def _layout_to_board(layout: tuple[str, ...]) -> list[int]:
     return board
 
 
-class XiangqiState(GameState):
+class XiangqiState():
     """Xiangqi (Chinese Chess) state with full rule enforcement."""
 
     __slots__ = ("board", "_player", "plies", "max_plies", "_legal_cache", "_winner_cache")
@@ -169,6 +168,9 @@ class XiangqiState(GameState):
         self.max_plies = max_plies
         self._legal_cache: Optional[list[Move]] = None
         self._winner_cache: Optional[int] = None
+
+    def is_terminal(self) -> bool:
+        return self.winner() is not None
 
     @classmethod
     def from_layout(cls, layout: tuple[str, ...], player: int = 1, max_plies: int = 120) -> "XiangqiState":
