@@ -245,8 +245,6 @@ class XiangqiState():
 
         # 3. Soldier attacks
         opp_soldier = SOLDIER * opp
-        # Red general is attacked by Black soldier from above (kr - 1) or sides;
-        # Black general is attacked by Red soldier from below (kr + 1) or sides.
         front_r = kr - player
         if 0 <= front_r < ROWS and b[front_r * COLS + kc] == opp_soldier:
             return True

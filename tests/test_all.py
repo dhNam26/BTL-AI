@@ -1,5 +1,3 @@
-"""Comprehensive verification test suite for all games, algorithms, and bonus tasks."""
-
 from __future__ import annotations
 
 import random
@@ -81,13 +79,10 @@ class TestTicTacToe5InARow(unittest.TestCase):
 
 class TestXiangqi(unittest.TestCase):
     def test_initial_legal_moves_count(self) -> None:
-        # Standard Xiangqi starting position has exactly 44 legal moves for Red!
         s = XiangqiState()
         self.assertEqual(len(s.legal_moves()), 44)
 
     def test_flying_general_prohibited(self) -> None:
-        # Two generals facing each other with a single Rook between them;
-        # Red Rook cannot move sideways off file 4 because it exposes Flying General!
         layout = (
             "....k....",
             ".........",

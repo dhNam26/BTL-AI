@@ -1,11 +1,8 @@
-"""Interactive Tkinter GUI Demo for Oral Defense (Tic-Tac-Toe 9x9 5-in-a-row, Xiangqi).
-
-Requires only Python's standard library (tkinter). Displays live search telemetry:
-- Minimax / Alpha-Beta: value, nodes visited, Alpha-Beta cutoffs, runtime (ms).
-- MCTS-UCT: root visits, tree nodes, runtime (ms), and Root (W, N, W/N, UCT) table!
-
+"""
 Run:
     python -m demo.gui
+    
+    available 7 algorithms: minimax, minimax with alpha-beta pruning; mcts-uct and its variants
 """
 
 from __future__ import annotations
@@ -57,7 +54,7 @@ class BoardGameGUI:
         game_cb = ttk.Combobox(
             ctrl,
             textvariable=self.game_type,
-            values=["Tic-Tac-Toe 9x9 (5-in-a-row)", "Xiangqi 9x10 (Co Tuong)"],
+            values=["Tic-Tac-Toe 9x9 (5-in-a-row)", "ChineseCHess (Co Tuong)"],
             state="readonly",
             width=26,
         )
