@@ -34,7 +34,7 @@ class BoardGameGUI:
 
         self.state: Any = None
         self.game_type = tk.StringVar(value="Tic-Tac-Toe 9x9 (5-in-a-row)")
-        self.algo_type = tk.StringVar(value="MCTS-UCT (Heuristic)")
+        self.algo_type = tk.StringVar(value="MCTS-PUCT")
         self.depth_var = tk.IntVar(value=2)
         self.iter_var = tk.IntVar(value=1000)
         self.c_var = tk.DoubleVar(value=1.41)
@@ -386,10 +386,12 @@ class BoardGameGUI:
                     exploration=c_val,
                     uct_variant=variant,
                     rollout_policy=rollout,
+                    max_rollout_steps=50,
+                    time_limit_ms=1500.0,
                     **extra_kwargs,
                 )
                 lines = [
-                    f"[{algo}{weights_note} c={c_val:.2f} it={iters}] move={state_snap.format_move(res.best_move)} "
+                    f"[{algo}{weights_note} c={c_val:.2f} it={res.root_visits}/{iters}] move={state_snap.format_move(res.best_move)} "
                     f"nodes={res.tree_nodes} time={res.elapsed_ms:.1f}ms"
                 ]
                 lines.append(f"  {'Move':<14} {'W':>7} {'N':>5} {'W/N':>7} {'Score':>7}")

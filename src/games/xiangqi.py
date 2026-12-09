@@ -1,20 +1,3 @@
-"""Complete Xiangqi (Chinese Chess / Co Tuong) game engine.
-
-Board coordinates: 10 rows (0..9) x 9 columns (0..8).
-- Row 0..4: Black side (player = -1, lowercase: k, a, e, h, r, c, p)
-- Row 5..9: Red side   (player = +1, uppercase: K, A, E, H, R, C, P)
-- River lies between Row 4 and Row 5.
-- Palaces: cols 3..5; Black rows 0..2, Red rows 7..9.
-
-Implements all standard rules:
-- Exact movement for General, Advisor, Elephant (blocking eye & river),
-  Horse (blocking leg), Chariot, Cannon (screen jump to capture), Soldier (river crossing).
-- Flying General rule (generals cannot face each other on an open file).
-- Strict check legality (cannot leave own general in check).
-- Xiangqi terminal rule: having no legal moves (checkmate OR stalemate) is a LOSS.
-- Draw by max plies or insufficient attacking material.
-"""
-
 from __future__ import annotations
 
 import math
@@ -150,6 +133,102 @@ def _layout_to_board(layout: tuple[str, ...]) -> list[int]:
     return board
 
 
+def _pseudo_legal_moves_board(b: list[int], player: int) -> list[Move]:
+    moves: list[Move] = []
+    for idx, piece in enumerate(b):
+        if piece * player <= 0:
+            continue
+        r, c = divmod(idx, COLS)
+        ptype = abs(piece)
+
+        if ptype == GENERAL:
+            r_lo, r_hi = (7, 9) if player == 1 else (0, 2)
+            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nr, nc = r + dr, c + dc
+                if r_lo <= nr <= r_hi and 3 <= nc <= 5:
+                    if b[nr * COLS + nc] * player <= 0:
+                        moves.append((r, c, nr, nc))
+
+        elif ptype == ADVISOR:
+            r_lo, r_hi = (7, 9) if player == 1 else (0, 2)
+            for dr, dc in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
+                nr, nc = r + dr, c + dc
+                if r_lo <= nr <= r_hi and 3 <= nc <= 5:
+                    if b[nr * COLS + nc] * player <= 0:
+                        moves.append((r, c, nr, nc))
+
+        elif ptype == ELEPHANT:
+            r_lo, r_hi = (5, 9) if player == 1 else (0, 4)
+            for dr, dc in ((-2, -2), (-2, 2), (2, -2), (2, 2)):
+                nr, nc = r + dr, c + dc
+                if r_lo <= nr <= r_hi and 0 <= nc < COLS:
+                    eye_r, eye_c = r + dr // 2, c + dc // 2
+                    if b[eye_r * COLS + eye_c] == 0 and b[nr * COLS + nc] * player <= 0:
+                        moves.append((r, c, nr, nc))
+
+        elif ptype == HORSE:
+            for leg_dr, leg_dc, targets in (
+                (-1, 0, ((-2, -1), (-2, 1))),
+                (1, 0, ((2, -1), (2, 1))),
+                (0, -1, ((-1, -2), (1, -2))),
+                (0, 1, ((-1, 2), (1, 2))),
+            ):
+                lr, lc = r + leg_dr, c + leg_dc
+                if 0 <= lr < ROWS and 0 <= lc < COLS and b[lr * COLS + lc] == 0:
+                    for dr, dc in targets:
+                        nr, nc = r + dr, c + dc
+                        if 0 <= nr < ROWS and 0 <= nc < COLS:
+                            if b[nr * COLS + nc] * player <= 0:
+                                moves.append((r, c, nr, nc))
+
+        elif ptype == CHARIOT:
+            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nr, nc = r + dr, c + dc
+                while 0 <= nr < ROWS and 0 <= nc < COLS:
+                    target = b[nr * COLS + nc]
+                    if target == 0:
+                        moves.append((r, c, nr, nc))
+                    else:
+                        if target * player < 0:
+                            moves.append((r, c, nr, nc))
+                        break
+                    nr += dr
+                    nc += dc
+
+        elif ptype == CANNON:
+            for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
+                nr, nc = r + dr, c + dc
+                jumped = False
+                while 0 <= nr < ROWS and 0 <= nc < COLS:
+                    target = b[nr * COLS + nc]
+                    if not jumped:
+                        if target == 0:
+                            moves.append((r, c, nr, nc))
+                        else:
+                            jumped = True
+                    else:
+                        if target != 0:
+                            if target * player < 0:
+                                moves.append((r, c, nr, nc))
+                            break
+                    nr += dr
+                    nc += dc
+
+        elif ptype == SOLDIER:
+            forward = -1 if player == 1 else 1
+            nr = r + forward
+            if 0 <= nr < ROWS and b[nr * COLS + c] * player <= 0:
+                moves.append((r, c, nr, c))
+            crossed = (r <= 4) if player == 1 else (r >= 5)
+            if crossed:
+                for dc in (-1, 1):
+                    nc = c + dc
+                    if 0 <= nc < COLS and b[r * COLS + nc] * player <= 0:
+                        moves.append((r, c, r, nc))
+
+    return moves
+
+
 class XiangqiState():
     """Xiangqi (Chinese Chess) state with full rule enforcement."""
 
@@ -255,100 +334,7 @@ class XiangqiState():
         return False
 
     def _pseudo_legal_moves(self, player: int) -> list[Move]:
-        moves: list[Move] = []
-        b = self.board
-        for idx, piece in enumerate(b):
-            if piece * player <= 0:
-                continue
-            r, c = divmod(idx, COLS)
-            ptype = abs(piece)
-
-            if ptype == GENERAL:
-                r_lo, r_hi = (7, 9) if player == 1 else (0, 2)
-                for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                    nr, nc = r + dr, c + dc
-                    if r_lo <= nr <= r_hi and 3 <= nc <= 5:
-                        if b[nr * COLS + nc] * player <= 0:
-                            moves.append((r, c, nr, nc))
-
-            elif ptype == ADVISOR:
-                r_lo, r_hi = (7, 9) if player == 1 else (0, 2)
-                for dr, dc in ((-1, -1), (-1, 1), (1, -1), (1, 1)):
-                    nr, nc = r + dr, c + dc
-                    if r_lo <= nr <= r_hi and 3 <= nc <= 5:
-                        if b[nr * COLS + nc] * player <= 0:
-                            moves.append((r, c, nr, nc))
-
-            elif ptype == ELEPHANT:
-                r_lo, r_hi = (5, 9) if player == 1 else (0, 4)
-                for dr, dc in ((-2, -2), (-2, 2), (2, -2), (2, 2)):
-                    nr, nc = r + dr, c + dc
-                    if r_lo <= nr <= r_hi and 0 <= nc < COLS:
-                        eye_r, eye_c = r + dr // 2, c + dc // 2
-                        if b[eye_r * COLS + eye_c] == 0 and b[nr * COLS + nc] * player <= 0:
-                            moves.append((r, c, nr, nc))
-
-            elif ptype == HORSE:
-                for leg_dr, leg_dc, targets in (
-                    (-1, 0, ((-2, -1), (-2, 1))),
-                    (1, 0, ((2, -1), (2, 1))),
-                    (0, -1, ((-1, -2), (1, -2))),
-                    (0, 1, ((-1, 2), (1, 2))),
-                ):
-                    lr, lc = r + leg_dr, c + leg_dc
-                    if 0 <= lr < ROWS and 0 <= lc < COLS and b[lr * COLS + lc] == 0:
-                        for dr, dc in targets:
-                            nr, nc = r + dr, c + dc
-                            if 0 <= nr < ROWS and 0 <= nc < COLS:
-                                if b[nr * COLS + nc] * player <= 0:
-                                    moves.append((r, c, nr, nc))
-
-            elif ptype == CHARIOT:
-                for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                    nr, nc = r + dr, c + dc
-                    while 0 <= nr < ROWS and 0 <= nc < COLS:
-                        target = b[nr * COLS + nc]
-                        if target == 0:
-                            moves.append((r, c, nr, nc))
-                        else:
-                            if target * player < 0:
-                                moves.append((r, c, nr, nc))
-                            break
-                        nr += dr
-                        nc += dc
-
-            elif ptype == CANNON:
-                for dr, dc in ((-1, 0), (1, 0), (0, -1), (0, 1)):
-                    nr, nc = r + dr, c + dc
-                    jumped = False
-                    while 0 <= nr < ROWS and 0 <= nc < COLS:
-                        target = b[nr * COLS + nc]
-                        if not jumped:
-                            if target == 0:
-                                moves.append((r, c, nr, nc))
-                            else:
-                                jumped = True
-                        else:
-                            if target != 0:
-                                if target * player < 0:
-                                    moves.append((r, c, nr, nc))
-                                break
-                        nr += dr
-                        nc += dc
-
-            elif ptype == SOLDIER:
-                forward = -1 if player == 1 else 1
-                nr = r + forward
-                if 0 <= nr < ROWS and b[nr * COLS + c] * player <= 0:
-                    moves.append((r, c, nr, c))
-                crossed = (r <= 4) if player == 1 else (r >= 5)
-                if crossed:
-                    for dc in (-1, 1):
-                        nc = c + dc
-                        if 0 <= nc < COLS and b[r * COLS + nc] * player <= 0:
-                            moves.append((r, c, r, nc))
-
-        return moves
+        return _pseudo_legal_moves_board(self.board, player)
 
     def _has_sufficient_material(self) -> bool:
         for p in self.board:
@@ -498,6 +484,86 @@ class XiangqiState():
             return 1.0 if w == perspective else 0.0
         score = self.evaluate(perspective)
         return 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, score / 600.0))))
+
+    def fast_rollout(
+        self,
+        policy: str,
+        rng: random.Random,
+        max_steps: int = 40,
+        cutoff_steps: int = 4,
+    ) -> float:
+        if self._winner_cache is not None:
+            return 0.5 if self._winner_cache == 0 else (1.0 if self._winner_cache == 1 else 0.0)
+
+        b = self.board.copy()
+        player = self._player
+        plies = self.plies
+        max_plies = self.max_plies
+
+        material = 0.0
+        has_red_k = False
+        has_blk_k = False
+        for p in b:
+            if p == GENERAL:
+                has_red_k = True
+            elif p == -GENERAL:
+                has_blk_k = True
+            elif p > 0:
+                material += PIECE_VALUE[p]
+            elif p < 0:
+                material -= PIECE_VALUE[-p]
+        if not has_red_k:
+            return 0.0
+        if not has_blk_k:
+            return 1.0
+
+        limit = cutoff_steps if policy == "value_cutoff" else max_steps
+        for _ in range(limit):
+            if plies >= max_plies:
+                return 0.5
+            moves = _pseudo_legal_moves_board(b, player)
+            if not moves:
+                return 0.0 if player == 1 else 1.0
+
+            enemy_general = -player * GENERAL
+            if policy == "random":
+                move = rng.choice(moves)
+            elif policy in ("heuristic", "value_cutoff"):
+                best_val = 0.0
+                best_caps: list[Move] = []
+                do_cap = rng.random() < 0.85
+                for m in moves:
+                    target = b[m[2] * COLS + m[3]]
+                    if target == enemy_general:
+                        return 1.0 if player == 1 else 0.0
+                    if do_cap and target != 0:
+                        val = PIECE_VALUE[abs(target)]
+                        if val > best_val:
+                            best_val = val
+                            best_caps = [m]
+                        elif val == best_val:
+                            best_caps.append(m)
+                move = rng.choice(best_caps) if best_caps else rng.choice(moves)
+            else:
+                raise ValueError(f"Unknown rollout policy: {policy}")
+
+            i1 = move[0] * COLS + move[1]
+            i2 = move[2] * COLS + move[3]
+            captured = b[i2]
+            if captured == enemy_general:
+                return 1.0 if player == 1 else 0.0
+            if captured != 0:
+                val = PIECE_VALUE[abs(captured)]
+                material += val if player == 1 else -val
+
+            b[i2] = b[i1]
+            b[i1] = 0
+            player = -player
+            plies += 1
+
+        if policy == "random":
+            return 0.5
+        return 1.0 / (1.0 + math.exp(-max(-20.0, min(20.0, material / 600.0))))
 
     def render(self) -> str:
         header = "    " + " ".join(f"{c}" for c in range(COLS))

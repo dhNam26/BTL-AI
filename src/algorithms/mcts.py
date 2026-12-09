@@ -52,24 +52,24 @@ class MCTSNode:
         self.wins: float = 0.0
         self.sum_sq: float = 0.0
 
+        self.untried_moves: Optional[list[Any]] = None
+        self.untried_priors: list[float] = []
 
-        # use for puct
-        if state.is_terminal():
-            self.untried_moves: list[Any] = []
-            self.untried_priors: list[float] = []
-        elif use_priors:
-            ordered = state.ordered_moves()
+    def ensure_moves(self, use_priors: bool, prior_decay: float) -> None:
+        if self.untried_moves is not None:
+            return
+        if self.state.is_terminal():
+            self.untried_moves = []
+            return
+        if use_priors:
+            ordered = self.state.ordered_moves()
             n = len(ordered)
-            # strickly > 0, gán trọng số giảm dần theo cấp số nhân theo công thức w = e^(-prior_decay * rank)
-            # tác dụng: ưu tiên các nước heuristic có xác suất cao nhưng không loại bỏ các nước có xs > 0
             weights = [math.exp(-prior_decay * rank) for rank in range(n)]
             total_w = sum(weights) or 1.0
-            # Store reversed so .pop() expands highest-prior moves first in O(1)
             self.untried_moves = list(reversed(ordered))
             self.untried_priors = list(reversed([w / total_w for w in weights]))
         else:
-            self.untried_moves = list(state.legal_moves())
-            self.untried_priors = []
+            self.untried_moves = list(self.state.legal_moves())
 
     def selection_score(self, exploration: float, variant: str = "uct") -> float:
         if self.visits == 0:
@@ -148,6 +148,44 @@ def _simulate(
     return 1.0 if w == 1 else 0.0
 
 
+def _select_best_child(parent: MCTSNode, exploration: float, variant: str) -> MCTSNode:
+    n_p = max(parent.visits, 1)
+    ln_p = math.log(n_p) if variant in ("uct", "no_sqrt", "ucb1_tuned") else 0.0
+    sqrt_p = math.sqrt(n_p) if variant == "puct" else 0.0
+    tuned_scale = exploration / math.sqrt(2.0) if variant == "ucb1_tuned" else 0.0
+
+    best_child = parent.children[0]
+    best_score = -math.inf
+    for ch in parent.children:
+        n_i = ch.visits
+        if n_i == 0:
+            return ch
+        q_i = ch.wins / n_i
+        if variant == "uct":
+            s = q_i + exploration * math.sqrt(ln_p / n_i)
+        elif variant == "puct":
+            s = q_i + exploration * ch.prior * sqrt_p / (1.0 + n_i)
+        elif variant == "ucb1_tuned":
+            emp_var = max(0.0, (ch.sum_sq / n_i) - q_i * q_i)
+            v_i = emp_var + math.sqrt(2.0 * ln_p / n_i)
+            s = q_i + tuned_scale * math.sqrt((ln_p / n_i) * min(0.25, v_i))
+        elif variant == "no_sqrt":
+            s = q_i + exploration * (ln_p / n_i)
+        elif variant == "no_ln":
+            s = q_i + exploration * math.sqrt(1.0 / n_i)
+        elif variant == "linear":
+            s = q_i + exploration / n_i
+        elif variant == "greedy":
+            s = q_i
+        else:
+            raise ValueError(f"Unknown UCT variant: {variant}")
+
+        if s > best_score:
+            best_score = s
+            best_child = ch
+    return best_child
+
+
 def mcts_search(
     root_state: Any,
     iterations: int = 1000,
@@ -160,13 +198,15 @@ def mcts_search(
     cutoff_steps: int = 6,
     prior_decay: float = 0.35,
     tactical_root: bool = False,
+    time_limit_ms: Optional[float] = None,
 ) -> MCTSResult:
     start = time.perf_counter()
     rng = random.Random(seed)
     use_priors = uct_variant == "puct"
 
-    root = MCTSNode(root_state, use_priors=use_priors, prior_decay=prior_decay)
-    if root_state.is_terminal() or not root.untried_moves:
+    root = MCTSNode(root_state)
+    root.ensure_moves(use_priors, prior_decay)
+    if not root.untried_moves:
         raise RuntimeError("No legal moves available for MCTS search.")
 
     # Optional tactical root safeguard: take immediate win or block immediate loss
@@ -195,24 +235,23 @@ def mcts_search(
 
     tree_nodes = 1
 
-    for _ in range(iterations):
+    for i in range(iterations):
+        if time_limit_ms is not None and i > 0 and (i & 15) == 0:
+            if (time.perf_counter() - start) * 1000.0 >= time_limit_ms:
+                break
+
         node = root
 
-        # 1. Selection
-        while not node.untried_moves and node.children and not node.state.is_terminal():
-            node = max(
-                node.children,
-                key=lambda ch: ch.selection_score(exploration, uct_variant),
-            )
+        while node.untried_moves is not None and not node.untried_moves and node.children:
+            node = _select_best_child(node, exploration, uct_variant)
 
-        # 2. Expansion
-        if node.untried_moves and not node.state.is_terminal():
+        node.ensure_moves(use_priors, prior_decay)
+        if node.untried_moves:
             if use_priors:
                 move = node.untried_moves.pop()
                 prior = node.untried_priors.pop()
             else:
                 idx = rng.randrange(len(node.untried_moves))
-                # O(1) swap-and-pop
                 node.untried_moves[idx], node.untried_moves[-1] = (
                     node.untried_moves[-1],
                     node.untried_moves[idx],
@@ -227,8 +266,6 @@ def mcts_search(
                 move=move,
                 player_just_moved=node.state.current_player,
                 prior=prior,
-                use_priors=use_priors,
-                prior_decay=prior_decay,
             )
             node.children.append(child)
             node = child

@@ -467,37 +467,34 @@ class TicTacToeState:
                 break
             opp = -player
             chosen = -1
-            # 1. Immediate win
-            for m in frontier:
-                b[m] = player
-                won = check_win(m, player)
-                b[m] = 0
-                if won:
-                    return 1.0 if player == 1 else 0.0
-            # 2. Immediate block
-            for m in frontier:
-                b[m] = opp
-                opp_won = check_win(m, opp)
-                b[m] = 0
-                if opp_won:
-                    chosen = m
-                    break
-            # 3. Tactical threat or random
-            if chosen == -1:
-                if rng.random() < 0.80:
-                    best_s = 0
-                    best_m = -1
-                    for m in frontier:
-                        s = quick_threat(m, player) + quick_threat(m, opp)
+            if rng.random() < 0.80:
+                block_m = -1
+                best_s = 0
+                best_m = -1
+                for m in frontier:
+                    s_own = quick_threat(m, player)
+                    if s_own >= 100000:
+                        return 1.0 if player == 1 else 0.0
+                    s_opp = quick_threat(m, opp)
+                    if s_opp >= 100000:
+                        block_m = m
+                    elif block_m == -1:
+                        s = s_own + s_opp
                         if s > best_s:
                             best_s = s
                             best_m = m
-                    if best_s >= 40:
-                        chosen = best_m
-                if chosen == -1:
-                    chosen = rng.choice(tuple(frontier))
+                if block_m != -1:
+                    chosen = block_m
+                elif best_s >= 40:
+                    chosen = best_m
 
-            b[chosen] = player
+            if chosen == -1:
+                chosen = rng.choice(tuple(frontier))
+                b[chosen] = player
+                if check_win(chosen, player):
+                    return 1.0 if player == 1 else 0.0
+            else:
+                b[chosen] = player
             frontier.discard(chosen)
             moves_played += 1
             if moves_played >= total_cells:
