@@ -34,7 +34,7 @@ class BoardGameGUI:
 
         self.state: Any = None
         self.game_type = tk.StringVar(value="Tic-Tac-Toe 9x9 (5-in-a-row)")
-        self.algo_type = tk.StringVar(value="MCTS-PUCT")
+        self.algo_type = tk.StringVar(value="MCTS-UCT (Heuristic)")
         self.depth_var = tk.IntVar(value=2)
         self.iter_var = tk.IntVar(value=1000)
         self.c_var = tk.DoubleVar(value=1.41)
