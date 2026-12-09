@@ -1,19 +1,3 @@
-"""Bonus Task 2: Real-World Last-Mile Delivery Routing with Time Windows (TSP-TW).
-
-A single urban delivery vehicle starts at a depot (0, 0) at time t=0 and must
-deliver M customer orders, each with coordinates (x_i, y_i), service duration,
-and delivery time window [earliest_i, latest_i], then return to the depot.
-
-Objective: minimize Total Cost = Travel Distance + Penalty * Total Lateness.
-
-Compares:
-1. Nearest-Neighbor Greedy
-2. Earliest-Deadline-First (EDF) Heuristic
-3. Exact Branch-and-Bound (optimal reference on small instances)
-4. Single-Player MCTS-UCT with Random Rollout
-5. Single-Player MCTS-UCT with Urgency-Distance Heuristic Rollout
-"""
-
 from __future__ import annotations
 
 import math

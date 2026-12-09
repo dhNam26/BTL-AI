@@ -1,0 +1,22 @@
+{
+  "generation": 9,
+  "sigma": 0.2286,
+  "best_vs_ab": 0.6,
+  "mcts": {
+    "exploration_c": 0.5034,
+    "prior_decay": 0.286,
+    "cutoff_steps": 3
+  },
+  "tictactoe": {
+    "open_4": 154254.4839,
+    "closed_4": 2554.6627,
+    "open_3": 26379.0014,
+    "closed_3": 276.0447,
+    "open_2": 408.2771,
+    "closed_2": 82.1849,
+    "atk_weight": 1.7594,
+    "tempo_own": 1.4028,
+    "tempo_opp": 1.3537,
+    "sigmoid_scale": 2976.1996
+  }
+}

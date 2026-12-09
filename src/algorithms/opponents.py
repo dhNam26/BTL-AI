@@ -1,5 +1,3 @@
-"""Unified Agent wrappers for head-to-head tournaments and demos."""
-
 from __future__ import annotations
 
 import math
@@ -28,7 +26,6 @@ class RandomAgent(Agent):
 
 
 class GreedyAgent(Agent):
-    """Tactical 1-ply greedy agent using the game's heuristic rollout policy."""
 
     def __init__(self, seed: Optional[int] = None) -> None:
         self.rng = random.Random(seed)

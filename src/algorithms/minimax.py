@@ -77,7 +77,6 @@ def alphabeta_search(
     use_move_ordering: bool = True,
     use_tt: bool = False,
 ) -> SearchResult:
-    """Minimax with Alpha-Beta pruning, optional heuristic move ordering, and optional TT."""
     start = time.perf_counter()
     perspective = state.current_player
     stats = {"nodes": 0, "cutoffs": 0, "tt_hits": 0}

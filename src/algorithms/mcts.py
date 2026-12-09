@@ -110,7 +110,6 @@ def _simulate(
     max_rollout_steps: int,
     cutoff_steps: int,
 ) -> float:
-    """Return reward in [0, 1] from player +1's perspective."""
     fast_fn = getattr(state, "fast_rollout", None)
     if fast_fn is not None:
         return fast_fn(
